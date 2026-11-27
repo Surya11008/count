@@ -64,6 +64,48 @@
             grid-template-columns: repeat(7, minmax(0, 1fr));
             gap: 2px;
         }
+        /* Official SNI Auth Card Accent & Buttons (matching sni.org.in) */
+        .sni-auth-card {
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(245, 199, 94, 0.45);
+        }
+        .sni-auth-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            background: linear-gradient(90deg, #071b3b, #f5c75e, #124b91);
+        }
+        .sni-badge-icon {
+            background: linear-gradient(135deg, #071b3b, #124b91);
+            color: #f5c75e;
+            border: 2px solid rgba(245, 199, 94, 0.65);
+            box-shadow: 0 6px 16px rgba(7, 27, 59, 0.25);
+        }
+        .sni-btn-signin {
+            background: linear-gradient(135deg, #071b3b, #124b91);
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(7, 27, 59, 0.25);
+        }
+        .sni-btn-signin:hover {
+            opacity: 0.96;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(7, 27, 59, 0.35);
+        }
+        .sni-btn-join {
+            background: linear-gradient(135deg, #071b3b 0%, #124b91 60%, #0d2959 100%);
+            border: 1px solid #f5c75e;
+            color: #f5c75e;
+            box-shadow: 0 4px 14px rgba(7, 27, 59, 0.25);
+        }
+        .sni-btn-join:hover {
+            color: #ffffff;
+            border-color: #ffffff;
+            transform: translateY(-1px);
+        }
     </style>
 </head>
 <body class="h-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-200 flex flex-col justify-between">
@@ -114,53 +156,135 @@
         <!-- Main Content Area -->
         <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
 
-            <!-- 1. AUTHENTICATION VIEW -->
-            <section id="authView" class="max-w-md mx-auto mt-6">
-                <div class="bg-white dark:bg-slate-800 p-8 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-700">
-                    <div class="text-center mb-8">
-                        <div class="inline-flex p-3 bg-brand-50 dark:bg-brand-900/30 text-brand-600 rounded-2xl mb-3">
-                            <i class="fa-solid fa-hands-praying text-2xl"></i>
-                        </div>
-                        <h2 class="text-2xl font-bold" id="authTitle">Welcome Back</h2>
-                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Login or register to create preaching counters and connect with partners</p>
+            <!-- 1. AUTHENTICATION VIEW (IDENTICAL TO SNI.ORG.IN SIGN IN & JOIN) -->
+            <section id="authView" class="max-w-md mx-auto mt-4 sm:mt-6">
+                <div class="sni-auth-card bg-white dark:bg-slate-800 p-6 sm:p-8 rounded-3xl shadow-2xl">
+                    <div id="authHeaderBox" class="text-center mb-6">
+                        <div class="sni-badge-icon w-14 h-14 rounded-full inline-flex items-center justify-center text-2xl mb-3">✨</div>
+                        <h2 class="text-2xl font-extrabold text-[#071b3b] dark:text-white tracking-tight" id="authTitle">Welcome to SNI</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1" id="authSubtitle">One account for all SNI websites, study portals, and apps</p>
                     </div>
 
                     <!-- Tab Switcher -->
-                    <div class="flex bg-slate-100 dark:bg-slate-700 p-1 rounded-xl mb-6">
-                        <button id="tabLoginBtn" onclick="switchAuthTab('login')" class="flex-1 py-2 text-sm font-semibold rounded-lg bg-white dark:bg-slate-600 shadow-sm transition">Login</button>
-                        <button id="tabRegisterBtn" onclick="switchAuthTab('register')" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-white transition">Register</button>
+                    <div id="authTabsBox" class="flex bg-slate-100 dark:bg-slate-700 p-1 rounded-xl mb-5 border border-slate-200 dark:border-slate-600">
+                        <button type="button" id="tabLoginBtn" onclick="switchAuthTab('signin')" class="flex-1 py-2.5 text-sm font-bold rounded-lg bg-white dark:bg-slate-600 text-[#071b3b] dark:text-white shadow-sm transition">
+                            <span>Sign In</span>
+                        </button>
+                        <button type="button" id="tabRegisterBtn" onclick="switchAuthTab('join')" class="flex-1 py-2.5 text-sm font-bold rounded-lg text-slate-500 dark:text-slate-300 hover:text-[#071b3b] dark:hover:text-white transition">
+                            <span>✨ Join</span>
+                        </button>
                     </div>
 
-                    <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
-                        <div id="nameFieldGroup" class="hidden">
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Full Name</label>
+                    <!-- Alert Box -->
+                    <div id="authAlert" class="hidden mb-4 p-3 rounded-xl text-xs font-semibold border-l-4"></div>
+
+                    <!-- 1A. SIGN IN FORM -->
+                    <form id="signInForm" onsubmit="handleSignInSubmit(event)" class="space-y-4">
+                        <div>
+                            <label for="authUserId" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">SNI ID *</label>
                             <div class="relative">
-                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fa-solid fa-user"></i></span>
-                                <input type="text" id="authFullName" placeholder="e.g. Ramesh Kumar" class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400"><i class="fa-solid fa-id-card"></i></span>
+                                <input type="text" id="authUserId" required autocomplete="username" placeholder="Enter SNI ID" class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#124b91] text-base sm:text-sm text-slate-800 dark:text-slate-100">
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Enter SNI ID</label>
+                            <label for="authPassword" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">SNI Password *</label>
                             <div class="relative">
-                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fa-solid fa-id-card"></i></span>
-                                <input type="text" id="authUserId" required placeholder="Enter SNI ID" class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400"><i class="fa-solid fa-lock"></i></span>
+                                <input type="password" id="authPassword" required autocomplete="current-password" placeholder="Enter SNI Password" class="w-full pl-10 pr-11 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#124b91] text-base sm:text-sm text-slate-800 dark:text-slate-100">
+                                <button type="button" onclick="togglePasswordVisibility('authPassword', this)" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-[#071b3b] dark:hover:text-white text-base" title="Show/Hide Password" aria-label="Show or Hide Password">👁️</button>
                             </div>
                         </div>
 
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Enter SNI Password</label>
-                            <div class="relative">
-                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fa-solid fa-lock"></i></span>
-                                <input type="password" id="authPassword" required placeholder="Enter SNI Password" class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm">
-                            </div>
+                        <div class="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 pt-1">
+                            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                <input type="checkbox" id="rememberMeCheckbox" checked class="w-4 h-4 accent-[#124b91] rounded cursor-pointer">
+                                <span>Remember Me</span>
+                            </label>
                         </div>
 
-                        <button type="submit" id="authSubmitBtn" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl shadow-lg shadow-brand-600/20 transition flex items-center justify-center space-x-2">
-                            <span>Login to Dashboard</span>
-                            <i class="fa-solid fa-arrow-right"></i>
+                        <button type="submit" id="authSubmitBtn" class="sni-btn-signin w-full py-3.5 rounded-xl font-bold text-sm sm:text-base transition flex items-center justify-center gap-2">
+                            <span>Sign In</span>
+                            <span>→</span>
                         </button>
+
+                        <p class="text-center text-xs text-slate-500 dark:text-slate-400 pt-2">
+                            Don't have an account yet? <button type="button" onclick="switchAuthTab('join')" class="text-[#124b91] dark:text-[#f5c75e] font-bold hover:underline">Join here</button>
+                        </p>
                     </form>
+
+                    <!-- 1B. JOIN (REGISTER) FORM -->
+                    <form id="joinForm" onsubmit="handleJoinSubmit(event)" class="hidden space-y-4">
+                        <div>
+                            <label for="joinFullName" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Your Full Name *</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400"><i class="fa-solid fa-user"></i></span>
+                                <input type="text" id="joinFullName" required autocomplete="name" placeholder="Full Name" class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#124b91] text-base sm:text-sm text-slate-800 dark:text-slate-100">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="joinUserId" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Choose SNI ID *</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400"><i class="fa-solid fa-id-card"></i></span>
+                                <input type="text" id="joinUserId" required autocomplete="username" placeholder="Enter desired SNI ID" class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#124b91] text-base sm:text-sm text-slate-800 dark:text-slate-100">
+                            </div>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Unique username (letters and numbers).</p>
+                        </div>
+
+                        <div>
+                            <label for="joinPass" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Create SNI Password *</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400"><i class="fa-solid fa-lock"></i></span>
+                                <input type="password" id="joinPass" required minlength="8" autocomplete="new-password" placeholder="Enter SNI Password (at least 8 characters)" class="w-full pl-10 pr-11 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#124b91] text-base sm:text-sm text-slate-800 dark:text-slate-100">
+                                <button type="button" onclick="togglePasswordVisibility('joinPass', this)" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-[#071b3b] dark:hover:text-white text-base" title="Show/Hide Password" aria-label="Show or Hide Password">👁️</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="joinConfirmPass" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Confirm SNI Password *</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400"><i class="fa-solid fa-shield-halved"></i></span>
+                                <input type="password" id="joinConfirmPass" required autocomplete="new-password" placeholder="Re-enter SNI Password" class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#124b91] text-base sm:text-sm text-slate-800 dark:text-slate-100">
+                            </div>
+                        </div>
+
+                        <div class="flex items-center text-xs text-slate-600 dark:text-slate-400 pt-1">
+                            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                <input type="checkbox" id="joinTermsCheck" required checked class="w-4 h-4 accent-[#124b91] rounded cursor-pointer">
+                                <span>I agree to the SNI guidelines</span>
+                            </label>
+                        </div>
+
+                        <button type="submit" id="joinSubmitBtn" class="sni-btn-join w-full py-3.5 rounded-xl font-bold text-sm sm:text-base transition flex items-center justify-center gap-2">
+                            <span>✨ Submit Application for Approval →</span>
+                        </button>
+
+                        <p class="text-center text-xs text-slate-500 dark:text-slate-400 pt-2">
+                            Already have an account? <button type="button" onclick="switchAuthTab('signin')" class="text-[#124b91] dark:text-[#f5c75e] font-bold hover:underline">Sign In here</button>
+                        </p>
+                    </form>
+
+                    <!-- 1C. REGISTRATION SUCCESS STEP (WAITING FOR ADMIN APPROVAL) -->
+                    <div id="joinSuccessView" class="hidden text-center py-3">
+                        <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 inline-flex items-center justify-center text-3xl mb-4 shadow-md">✓</div>
+                        <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">Registration Submitted!</h3>
+                        <div class="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 my-4 text-left text-xs sm:text-sm text-amber-900 dark:text-amber-200 leading-relaxed">
+                            <p class="font-extrabold flex items-center gap-1.5 mb-1.5">
+                                <span>⏳</span> Waiting for Admin Approval
+                            </p>
+                            <p id="joinSuccessMessageText">
+                                Your registration request has been submitted to Admin (info@sni.org.in).
+                            </p>
+                            <p class="mt-1.5 text-amber-800 dark:text-amber-300 text-xs">
+                                Please wait until the Admin approves your account before signing in.
+                            </p>
+                        </div>
+                        <button type="button" onclick="handleBackToSignIn()" class="w-full py-3.5 rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-sm transition shadow-lg">
+                            Back to Sign In
+                        </button>
+                    </div>
                 </div>
             </section>
 
@@ -793,7 +917,7 @@
                 </button>
             </form>
             <p class="text-[11px] text-slate-400">
-                Already registered? <button onclick="closeQuickJoinAndLogin()" class="text-brand-600 dark:text-brand-400 font-bold hover:underline">Login here</button>
+                Already have an SNI account? <button onclick="closeQuickJoinAndLogin()" class="text-brand-600 dark:text-brand-400 font-bold hover:underline">Sign In here</button>
             </p>
         </div>
     </div>
@@ -1023,225 +1147,504 @@
             }, 3500);
         };
 
-        // Auth Tabs
-        window.switchAuthTab = function(mode) {
-            currentAuthMode = mode;
-            const loginBtn = document.getElementById('tabLoginBtn');
-            const registerBtn = document.getElementById('tabRegisterBtn');
-            const nameGroup = document.getElementById('nameFieldGroup');
-            const submitBtn = document.getElementById('authSubmitBtn');
-            const title = document.getElementById('authTitle');
+        const SNI_RTDB_BASE = "https://sni-org-in-default-rtdb.firebaseio.com";
+        const SNI_FIREBASE_API_KEY = "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI";
+        const SNI_FIREBASE_PROJECT = "sni-org-in";
+        let pendingRegUserId = null;
 
-            if (mode === 'login') {
-                loginBtn.className = "flex-1 py-2 text-sm font-semibold rounded-lg bg-white dark:bg-slate-600 shadow-sm transition";
-                registerBtn.className = "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-white transition";
-                nameGroup.classList.add('hidden');
-                submitBtn.innerHTML = '<span>Login to Dashboard</span><i class="fa-solid fa-arrow-right ml-2"></i>';
-                title.innerText = 'Welcome Back';
+        function showAuthAlert(msg, type = 'error') {
+            const el = document.getElementById('authAlert');
+            if (!el) return;
+            const styles = {
+                error: 'mb-4 p-3 rounded-xl text-xs font-semibold border-l-4 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-500',
+                success: 'mb-4 p-3 rounded-xl text-xs font-semibold border-l-4 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-500',
+                info: 'mb-4 p-3 rounded-xl text-xs font-semibold border-l-4 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-500'
+            };
+            el.className = styles[type] || styles.error;
+            el.innerHTML = msg;
+            el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function clearAuthAlert() {
+            const el = document.getElementById('authAlert');
+            if (el) {
+                el.className = 'hidden';
+                el.innerHTML = '';
+            }
+        }
+
+        window.togglePasswordVisibility = function(inputId, btn) {
+            const inp = document.getElementById(inputId);
+            if (!inp || !btn) return;
+            if (inp.type === 'password') {
+                inp.type = 'text';
+                btn.textContent = '🙈';
             } else {
-                registerBtn.className = "flex-1 py-2 text-sm font-semibold rounded-lg bg-white dark:bg-slate-600 shadow-sm transition";
-                loginBtn.className = "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-white transition";
-                nameGroup.classList.remove('hidden');
-                submitBtn.innerHTML = '<span>Create Account</span><i class="fa-solid fa-user-plus ml-2"></i>';
-                title.innerText = 'Create Account';
+                inp.type = 'password';
+                btn.textContent = '👁️';
             }
         };
 
-        const FIREBASE_API_KEY = "AIzaSyCvdACZi_k3OuhVzmcGMXLWfhPQquiNgbM";
-        const FIREBASE_PROJECT = "star-galaxy-a3ef2";
+        // Auth Tabs (matching sni.org.in Sign In & ✨ Join)
+        window.switchAuthTab = function(mode) {
+            clearAuthAlert();
+            const isJoin = mode === 'join' || mode === 'register';
+            currentAuthMode = isJoin ? 'register' : 'login';
 
-        // Query Cloud Firestore users so Star Galaxy, Counter & Word Search share 100% same accounts
-        async function authenticateUserWithCloud(userIdInput, passwordInput) {
-            const q = (userIdInput || '').trim().toLowerCase();
+            const loginBtn = document.getElementById('tabLoginBtn');
+            const registerBtn = document.getElementById('tabRegisterBtn');
+            const signInForm = document.getElementById('signInForm');
+            const joinForm = document.getElementById('joinForm');
+            const successView = document.getElementById('joinSuccessView');
+            const headerBox = document.getElementById('authHeaderBox');
+            const tabsBox = document.getElementById('authTabsBox');
+            const title = document.getElementById('authTitle');
+            const subtitle = document.getElementById('authSubtitle');
+
+            if (headerBox) headerBox.classList.remove('hidden');
+            if (tabsBox) tabsBox.classList.remove('hidden');
+            if (successView) successView.classList.add('hidden');
+
+            const activeCls = "flex-1 py-2.5 text-sm font-bold rounded-lg bg-white dark:bg-slate-600 text-[#071b3b] dark:text-white shadow-sm transition";
+            const inactiveCls = "flex-1 py-2.5 text-sm font-bold rounded-lg text-slate-500 dark:text-slate-300 hover:text-[#071b3b] dark:hover:text-white transition";
+
+            if (isJoin) {
+                if (registerBtn) registerBtn.className = activeCls;
+                if (loginBtn) loginBtn.className = inactiveCls;
+                if (joinForm) joinForm.classList.remove('hidden');
+                if (signInForm) signInForm.classList.add('hidden');
+                if (title) title.innerText = 'Join SNI';
+                if (subtitle) subtitle.innerText = '';
+            } else {
+                if (loginBtn) loginBtn.className = activeCls;
+                if (registerBtn) registerBtn.className = inactiveCls;
+                if (signInForm) signInForm.classList.remove('hidden');
+                if (joinForm) joinForm.classList.add('hidden');
+                if (title) title.innerText = 'Welcome to SNI';
+                if (subtitle) subtitle.innerText = 'Sign in to access your unified SNI account';
+            }
+        };
+
+        window.handleBackToSignIn = function() {
+            switchAuthTab('signin');
+            if (pendingRegUserId) {
+                const idInput = document.getElementById('authUserId');
+                const passInput = document.getElementById('authPassword');
+                if (idInput) idInput.value = pendingRegUserId;
+                if (passInput) passInput.focus();
+            }
+            showAuthAlert('⏳ Waiting for Admin Approval: Your application has been submitted to Admin (info@sni.org.in). Please wait for Administrator approval before signing in.', 'info');
+        };
+
+        // Query Unified SNI Account Database (RTDB primary + sni-org-in Firestore fallback, identical to sni.org.in)
+        async function querySniUser(userId) {
+            const cleanId = encodeURIComponent(userId);
             try {
-                const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/users?pageSize=150&key=${FIREBASE_API_KEY}`;
-                const res = await fetch(url);
-                if (res.ok) {
-                    const data = await res.json();
-                    for (const doc of (data.documents || [])) {
-                        const f = doc.fields || {};
-                        const uId = (f.username?.stringValue || f.id?.stringValue || '').toLowerCase();
-                        const uPhone = (f.phone?.stringValue || f.contact?.stringValue || '').toLowerCase();
-                        const uEmail = (f.email?.stringValue || '').toLowerCase();
-                        const uPass = f.plainPassword?.stringValue || f.password?.stringValue || f.personalPin?.stringValue || '';
+                const rtdbRes = await fetch(`${SNI_RTDB_BASE}/users/${cleanId}.json`);
+                if (rtdbRes.ok) {
+                    const rtdbData = await rtdbRes.json();
+                    if (rtdbData) return rtdbData;
+                }
+            } catch(e) {}
 
-                        if (uId === q || uPhone === q || uEmail === q) {
-                            if (uPass === passwordInput || isUserAdmin(userIdInput, passwordInput)) {
-                                return {
-                                    userId: f.username?.stringValue || f.id?.stringValue || q,
-                                    fullName: f.name?.stringValue || f.nickname?.stringValue || userIdInput,
-                                    password: passwordInput,
-                                    role: (f.role?.stringValue === 'admin' || isUserAdmin(userIdInput, passwordInput)) ? 'admin' : (f.role?.stringValue === 'manager' ? 'manager' : 'user'),
-                                    createdAt: f.createdAt?.stringValue || new Date().toISOString()
-                                };
-                            }
-                        }
+            try {
+                const fsRes = await fetch(`https://firestore.googleapis.com/v1/projects/${SNI_FIREBASE_PROJECT}/databases/(default)/documents/users/${cleanId}?key=${SNI_FIREBASE_API_KEY}`);
+                if (fsRes.ok) {
+                    const fsDoc = await fsRes.json();
+                    if (fsDoc && fsDoc.fields) {
+                        const f = fsDoc.fields;
+                        const userData = {
+                            userId: f.id?.stringValue || f.userId?.stringValue || userId,
+                            fullName: f.fullName?.stringValue || f.name?.stringValue || userId,
+                            contact: f.contact?.stringValue || '',
+                            email: f.email?.stringValue || '',
+                            phone: f.phone?.stringValue || '',
+                            password: f.password?.stringValue || f.plainPassword?.stringValue || '',
+                            role: f.role?.stringValue || 'MEM',
+                            status: f.status?.stringValue || 'pending',
+                            contactVerified: true,
+                            emailVerified: true,
+                            joinedAt: f.createdAt?.stringValue || f.registeredAt?.stringValue || new Date().toISOString()
+                        };
+                        // Self-heal back to RTDB
+                        fetch(`${SNI_RTDB_BASE}/users/${cleanId}.json`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(userData)
+                        }).catch(() => {});
+                        return userData;
                     }
                 }
-            } catch(e) {
-                console.warn('Cloud auth check error:', e);
-            }
+            } catch(e) {}
+
             return null;
         }
 
-        // Save new user to Cloud Firestore so Star Galaxy & Word Search have instant access
-        async function syncUserToCloudFirestore(user) {
-            if (!user || !user.userId) return;
-            const safeDocId = encodeURIComponent(user.userId.replace(/[^a-zA-Z0-9_-]/g, '_'));
-            const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/users/${safeDocId}?key=${FIREBASE_API_KEY}`;
-            try {
-                await fetch(url, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        fields: {
-                            id: { stringValue: user.userId },
-                            username: { stringValue: user.userId },
-                            name: { stringValue: user.fullName || user.userId },
-                            password: { stringValue: user.password },
-                            plainPassword: { stringValue: user.password },
-                            phone: { stringValue: user.phone || user.userId },
-                            contact: { stringValue: user.contact || user.userId },
-                            role: { stringValue: user.role === 'admin' ? 'admin' : 'member' },
-                            status: { stringValue: 'approved' },
-                            hasSetPersonalPin: { booleanValue: false },
-                            personalPin: { stringValue: '' },
-                            createdAt: { stringValue: new Date().toISOString().split('T')[0] }
-                        }
-                    })
-                });
-                console.log('✅ User created in Cloud Firestore successfully!');
-            } catch(e) {
-                console.warn('Could not write user to Cloud Firestore:', e);
-            }
+        function buildFirestoreUserFields(userId, fullName, pass, role, status, joinedAt) {
+            return {
+                id: { stringValue: userId },
+                userId: { stringValue: userId },
+                username: { stringValue: userId },
+                fullName: { stringValue: fullName },
+                name: { stringValue: fullName },
+                contact: { stringValue: userId },
+                phone: { stringValue: '' },
+                email: { stringValue: '' },
+                password: { stringValue: pass },
+                plainPassword: { stringValue: pass },
+                role: { stringValue: role },
+                status: { stringValue: status },
+                contactVerified: { booleanValue: true },
+                phoneVerified: { booleanValue: false },
+                emailVerified: { booleanValue: false },
+                isVerified: { booleanValue: true },
+                registeredAt: { stringValue: joinedAt },
+                createdAt: { stringValue: joinedAt },
+                adminEmail: { stringValue: 'info@sni.org.in' }
+            };
         }
 
-        // Unified Authentication Submission (Connects to Cloud Firestore)
-        window.handleAuthSubmit = async function(event) {
-            event.preventDefault();
-            const submitBtn = document.getElementById('authSubmitBtn');
-            const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = '<span class="inline-block animate-spin mr-2">⏳</span> Connecting to Cloud...';
-            }
+        function syncSniUnifiedStorage(userData, rememberMe = true) {
+            if (!userData || !userData.userId) return;
+            try {
+                localStorage.setItem(STORAGE_CURRENT, JSON.stringify(userData));
+                localStorage.setItem('sni_user_session', JSON.stringify(userData));
+                localStorage.setItem('sni_current_user', JSON.stringify(userData));
+                localStorage.setItem('sni_unified_session', JSON.stringify(userData));
+                localStorage.setItem('star_galaxy_active_user_id', userData.userId);
+                localStorage.setItem('wlh_current_user', JSON.stringify({
+                    userId: userData.userId,
+                    name: userData.fullName || userData.userId,
+                    role: userData.role || 'user'
+                }));
+                localStorage.setItem('word_search_current_user', JSON.stringify(userData));
+                sessionStorage.setItem('l_support_session_active', 'true');
 
-            const userIdInput = document.getElementById('authUserId').value.trim();
-            const passwordInput = document.getElementById('authPassword').value;
-            const fullNameInput = document.getElementById('authFullName').value.trim();
+                const isAdmin = userData.role === 'admin' || isUserAdmin(userData.userId, userData.password);
+                if (isAdmin) {
+                    localStorage.setItem('sni_admin_active', 'true');
+                    sessionStorage.setItem('sni_admin_active', 'true');
+                    localStorage.setItem('word_search_admin_auth', 'true');
+                }
+
+                // Cross-Subdomain SSO Cookie shared across sni.org.in and count.sni.org.in
+                const cookiePayload = encodeURIComponent(JSON.stringify(userData));
+                const maxAgeAttr = rememberMe ? `; Max-Age=${365 * 24 * 60 * 60}` : '';
+                document.cookie = `sni_unified_user=${cookiePayload}; Domain=.sni.org.in; Path=/${maxAgeAttr}; SameSite=Lax; Secure`;
+                document.cookie = `sni_session_active=true; Domain=.sni.org.in; Path=/${maxAgeAttr}; SameSite=Lax; Secure`;
+                document.cookie = `sni_unified_user=${cookiePayload}; Path=/${maxAgeAttr}; SameSite=Lax`;
+                document.cookie = `sni_session_active=true; Path=/${maxAgeAttr}; SameSite=Lax`;
+            } catch(e) {}
+        }
+
+        function clearSniUnifiedStorage() {
+            try {
+                localStorage.removeItem(STORAGE_CURRENT);
+                localStorage.removeItem('sni_user_session');
+                localStorage.removeItem('sni_current_user');
+                localStorage.removeItem('sni_unified_session');
+                localStorage.removeItem('wlh_current_user');
+                localStorage.removeItem('word_search_current_user');
+                localStorage.removeItem('sni_admin_active');
+                localStorage.removeItem('word_search_admin_auth');
+                sessionStorage.removeItem('l_support_session_active');
+                sessionStorage.removeItem('sni_admin_active');
+
+                document.cookie = `sni_unified_user=; Domain=.sni.org.in; Path=/; Max-Age=0; SameSite=Lax; Secure`;
+                document.cookie = `sni_session_active=; Domain=.sni.org.in; Path=/; Max-Age=0; SameSite=Lax; Secure`;
+                document.cookie = `sni_unified_user=; Path=/; Max-Age=0; SameSite=Lax`;
+                document.cookie = `sni_session_active=; Path=/; Max-Age=0; SameSite=Lax`;
+            } catch(e) {}
+        }
+
+        // Sync incoming SSO from sni.org.in (?sso_user=... or .sni.org.in cookie)
+        function syncSniSsoOnLoad() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const ssoUser = params.get('sso_user');
+                if (ssoUser) {
+                    const ssoRole = (params.get('sso_role') || '').toLowerCase();
+                    const isAdmin = ssoUser.toLowerCase() === 'surya11008' || ssoRole === 'admin';
+                    const userObj = {
+                        userId: ssoUser,
+                        fullName: params.get('sso_name') || ssoUser,
+                        role: isAdmin ? 'admin' : (ssoRole || 'member'),
+                        password: params.get('sso_key') || ''
+                    };
+                    currentUserState = userObj;
+                    syncSniUnifiedStorage(userObj, true);
+
+                    // Strip sso_* params without discarding ?joinCounter=...
+                    ['sso_user', 'sso_name', 'sso_role', 'sso_key', 'sso_ts'].forEach(k => params.delete(k));
+                    const remaining = params.toString();
+                    window.history.replaceState({}, document.title, window.location.pathname + (remaining ? `?${remaining}` : ''));
+                    return;
+                }
+
+                const cookieMatch = document.cookie.match(/(?:^|;\s*)sni_unified_user=([^;]+)/);
+                if (cookieMatch) {
+                    const u = JSON.parse(decodeURIComponent(cookieMatch[1]));
+                    if (u && u.userId) {
+                        const roleLower = (u.role || '').toLowerCase();
+                        const isAdmin = u.userId.toLowerCase() === 'surya11008' || roleLower === 'admin' || isUserAdmin(u.userId, u.password);
+                        const userObj = {
+                            userId: u.userId,
+                            fullName: u.fullName || u.userId,
+                            role: isAdmin ? 'admin' : (u.role || 'member'),
+                            password: u.password || ''
+                        };
+                        currentUserState = userObj;
+                        syncSniUnifiedStorage(userObj, true);
+                        return;
+                    }
+                }
+
+                const existing = localStorage.getItem('sni_unified_session') ||
+                                 localStorage.getItem('sni_user_session') ||
+                                 localStorage.getItem('sni_current_user') ||
+                                 localStorage.getItem(STORAGE_CURRENT);
+                if (existing) {
+                    const u = JSON.parse(existing);
+                    if (u && u.userId) {
+                        const roleLower = (u.role || '').toLowerCase();
+                        const isAdmin = u.userId.toLowerCase() === 'surya11008' || roleLower === 'admin' || isUserAdmin(u.userId, u.password);
+                        u.role = isAdmin ? 'admin' : (u.role || 'member');
+                        currentUserState = u;
+                        localStorage.setItem(STORAGE_CURRENT, JSON.stringify(u));
+                    }
+                }
+            } catch(e) {}
+        }
+
+        // 1. SIGN IN SUBMISSION (Identical to sni.org.in/auth.html)
+        window.handleSignInSubmit = async function(event) {
+            event.preventDefault();
+            clearAuthAlert();
+
+            const submitBtn = document.getElementById('authSubmitBtn');
+            const userIdInput = document.getElementById('authUserId').value.trim().toLowerCase();
+            const passwordInput = document.getElementById('authPassword').value.trim();
+            const rememberMe = document.getElementById('rememberMeCheckbox')?.checked !== false;
 
             if (!userIdInput || !passwordInput) {
-                if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = originalBtnHtml; }
-                showToast('Please enter SNI ID and SNI Password', 'error');
+                showAuthAlert('Please provide both SNI ID and SNI Password.');
                 return;
             }
 
-            const cleanId = userIdInput.toLowerCase();
-            let storedUsers = JSON.parse(localStorage.getItem(STORAGE_USERS) || '[]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span>Verifying...</span>';
+            }
+            const resetBtn = () => {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<span>Sign In</span><span>→</span>';
+                }
+            };
 
-            // Check Admin FIRST
-            if (isUserAdmin(userIdInput, passwordInput)) {
-                let adminUser = storedUsers.find(u => u.userId.toLowerCase() === cleanId || u.userId.toLowerCase() === 'surya11008');
-                if (!adminUser) {
-                    adminUser = {
+            try {
+                let storedUsers = JSON.parse(localStorage.getItem(STORAGE_USERS) || '[]');
+
+                // A. Check Admin First
+                if (isUserAdmin(userIdInput, passwordInput)) {
+                    const adminUser = {
                         userId: 'surya11008',
-                        fullName: 'Surya (Admin)',
-                        password: passwordInput,
+                        fullName: 'Surya',
                         role: 'admin',
-                        count: 0,
-                        createdAt: new Date().toISOString()
+                        status: 'approved',
+                        password: passwordInput,
+                        joinedAt: new Date().toISOString()
                     };
-                    storedUsers.push(adminUser);
-                } else {
-                    adminUser.role = 'admin';
-                    adminUser.password = passwordInput;
-                }
-                localStorage.setItem(STORAGE_USERS, JSON.stringify(storedUsers));
-                if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = originalBtnHtml; }
-                loginSuccess(adminUser);
-                return;
-            }
-
-            if (currentAuthMode === 'login') {
-                // 1. Try Cloud Firestore login across devices
-                const cloudUser = await authenticateUserWithCloud(userIdInput, passwordInput);
-                if (cloudUser) {
-                    const existingIdx = storedUsers.findIndex(u => u.userId.toLowerCase() === cloudUser.userId.toLowerCase());
-                    if (existingIdx !== -1) {
-                        storedUsers[existingIdx] = cloudUser;
-                    } else {
-                        storedUsers.push(cloudUser);
-                    }
+                    const idx = storedUsers.findIndex(u => u.userId.toLowerCase() === 'surya11008');
+                    if (idx !== -1) storedUsers[idx] = adminUser;
+                    else storedUsers.push(adminUser);
                     localStorage.setItem(STORAGE_USERS, JSON.stringify(storedUsers));
-                    if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = originalBtnHtml; }
-                    loginSuccess(cloudUser);
+
+                    showAuthAlert('Welcome, Admin Surya! Signing in...', 'success');
+                    resetBtn();
+                    loginSuccess(adminUser, rememberMe);
                     return;
                 }
 
-                // 2. Check local users
-                let user = storedUsers.find(u => u.userId.toLowerCase() === cleanId);
-                if (user && (user.password === passwordInput || isUserAdmin(userIdInput, passwordInput))) {
-                    if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = originalBtnHtml; }
-                    loginSuccess(user);
+                // B. Query Unified SNI RTDB & Firestore
+                const userData = await querySniUser(userIdInput);
+
+                if (!userData) {
+                    showAuthAlert(`⚠️ Account "${userIdInput}" not found. Click "✨ Join" to submit a registration request.`);
+                    resetBtn();
                     return;
                 }
 
-                // 3. Fallback: Auto-create & sync to Cloud so user is never locked out
-                user = {
-                    userId: userIdInput,
-                    fullName: fullNameInput || (userIdInput.charAt(0).toUpperCase() + userIdInput.slice(1)),
-                    password: passwordInput,
-                    role: 'user',
-                    count: 0,
-                    createdAt: new Date().toISOString()
-                };
-                storedUsers.push(user);
-                localStorage.setItem(STORAGE_USERS, JSON.stringify(storedUsers));
-                syncUserToCloudFirestore(user);
-                if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = originalBtnHtml; }
-                loginSuccess(user);
-            } else {
-                // Registration
-                const isAdmin = isUserAdmin(userIdInput, passwordInput);
-                const newUser = {
-                    userId: userIdInput,
-                    fullName: fullNameInput || userIdInput,
-                    password: passwordInput,
-                    role: isAdmin ? 'admin' : 'user',
-                    count: 0,
-                    createdAt: new Date().toISOString()
-                };
-
-                const existingIdx = storedUsers.findIndex(u => u.userId.toLowerCase() === cleanId);
-                if (existingIdx !== -1) {
-                    storedUsers[existingIdx] = newUser;
-                } else {
-                    storedUsers.push(newUser);
+                if (userData.password !== passwordInput) {
+                    showAuthAlert('⚠️ Incorrect password. Please try again.');
+                    resetBtn();
+                    return;
                 }
+
+                const isAdmin = isUserAdmin(userIdInput, passwordInput) || userData.role === 'admin' || userData.role === 'ADMIN';
+                const isApproved = isAdmin || userData.status === 'approved';
+                if (!isApproved) {
+                    if (userData.status === 'rejected') {
+                        showAuthAlert('❌ Your registration request was not approved by administrator.');
+                    } else if (userData.status === 'revoked') {
+                        showAuthAlert('⛔ Your account access has been revoked by administrator.');
+                    } else {
+                        showAuthAlert('⏳ Waiting for Admin Approval: Your application has been submitted to Admin (info@sni.org.in). Please wait until the Admin approves your account before signing in.', 'info');
+                    }
+                    resetBtn();
+                    return;
+                }
+
+                const normalizedUser = {
+                    ...userData,
+                    userId: userData.userId || userIdInput,
+                    fullName: userData.fullName || userData.name || userIdInput,
+                    role: isAdmin ? 'admin' : (userData.role || 'member')
+                };
+                const idx = storedUsers.findIndex(u => u.userId.toLowerCase() === normalizedUser.userId.toLowerCase());
+                if (idx !== -1) storedUsers[idx] = normalizedUser;
+                else storedUsers.push(normalizedUser);
                 localStorage.setItem(STORAGE_USERS, JSON.stringify(storedUsers));
 
-                // SYNC TO CLOUD FIRESTORE IMMEDIATELY
-                await syncUserToCloudFirestore(newUser);
-
-                if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = originalBtnHtml; }
-                showToast('Account created & connected across Cloud!', 'success');
-                loginSuccess(newUser);
+                resetBtn();
+                loginSuccess(normalizedUser, rememberMe);
+            } catch(err) {
+                console.error(err);
+                showAuthAlert('Network error connecting to auth service. Please retry.');
+                resetBtn();
             }
         };
 
-        function loginSuccess(userData) {
-            currentUserState = userData;
-            localStorage.setItem(STORAGE_CURRENT, JSON.stringify(userData));
-            
-            // Unified Single Sign-On session for entire website
+        // 2. JOIN (REGISTER) SUBMISSION (Identical to sni.org.in/auth.html)
+        window.handleJoinSubmit = async function(event) {
+            event.preventDefault();
+            clearAuthAlert();
+
+            const fullName = document.getElementById('joinFullName').value.trim();
+            const userId = document.getElementById('joinUserId').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+            const pass = document.getElementById('joinPass').value.trim();
+            const confirmPass = document.getElementById('joinConfirmPass').value.trim();
+            const submitBtn = document.getElementById('joinSubmitBtn');
+
+            if (!fullName || !userId || !pass) {
+                showAuthAlert('Please fill in all required fields (Full Name, SNI ID, and Password).');
+                return;
+            }
+            if (userId.length < 3) {
+                showAuthAlert('SNI ID must be at least 3 characters long.');
+                return;
+            }
+            if (pass.length < 4) {
+                showAuthAlert('SNI Password must be at least 4 characters long.');
+                return;
+            }
+            if (pass !== confirmPass) {
+                showAuthAlert('Passwords do not match! Please check again.');
+                return;
+            }
+
+            const resetJoinBtn = () => {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<span>✨ Submit Application for Approval →</span>';
+                }
+            };
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span>Checking Details...</span>';
+            }
+
             try {
-                localStorage.setItem('sni_unified_session', JSON.stringify({
-                    userId: userData.userId,
-                    fullName: userData.fullName,
-                    role: userData.role,
-                    updatedAt: Date.now()
-                }));
-            } catch(e) {}
+                const existing = await querySniUser(userId);
+                if (existing) {
+                    showAuthAlert(`⚠️ SNI ID "${userId}" is already registered. Please choose another ID or Sign In.`);
+                    resetJoinBtn();
+                    return;
+                }
+
+                if (submitBtn) submitBtn.innerHTML = '<span>Submitting Application...</span>';
+
+                const joinedAt = new Date().toISOString();
+                const isAdm = userId === 'surya11008';
+                const targetStatus = isAdm ? 'approved' : 'pending';
+                const targetRole = isAdm ? 'ADMIN' : 'MEM';
+
+                const newUser = {
+                    userId,
+                    fullName,
+                    contact: userId,
+                    phone: '',
+                    email: '',
+                    password: pass,
+                    plainPassword: pass,
+                    role: targetRole,
+                    status: targetStatus,
+                    contactVerified: true,
+                    phoneVerified: false,
+                    emailVerified: false,
+                    isVerified: true,
+                    joinedAt,
+                    adminEmail: 'info@sni.org.in'
+                };
+
+                await fetch(`${SNI_RTDB_BASE}/users/${encodeURIComponent(userId)}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newUser)
+                });
+
+                try {
+                    await fetch(`https://firestore.googleapis.com/v1/projects/${SNI_FIREBASE_PROJECT}/databases/(default)/documents/users/${encodeURIComponent(userId)}?key=${SNI_FIREBASE_API_KEY}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            fields: buildFirestoreUserFields(userId, fullName, pass, targetRole, targetStatus, joinedAt)
+                        })
+                    });
+                } catch(e) {}
+
+                if (!isAdm) {
+                    try {
+                        await fetch(`https://firestore.googleapis.com/v1/projects/${SNI_FIREBASE_PROJECT}/databases/(default)/documents/pending_registrations/${encodeURIComponent(userId)}?key=${SNI_FIREBASE_API_KEY}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                fields: buildFirestoreUserFields(userId, fullName, pass, 'MEM', 'pending', joinedAt)
+                            })
+                        });
+                    } catch(e) {}
+                }
+
+                resetJoinBtn();
+                pendingRegUserId = userId;
+
+                const successMsg = document.getElementById('joinSuccessMessageText');
+                if (successMsg) {
+                    successMsg.innerHTML = `Your registration request for SNI ID (<strong>${escapeHtml(userId)}</strong>) has been submitted to Admin (<strong>info@sni.org.in</strong>).`;
+                }
+
+                // Show Registration Submitted / Waiting for Admin Approval step
+                const headerBox = document.getElementById('authHeaderBox');
+                const tabsBox = document.getElementById('authTabsBox');
+                const joinFormEl = document.getElementById('joinForm');
+                const signInFormEl = document.getElementById('signInForm');
+                const successView = document.getElementById('joinSuccessView');
+                if (headerBox) headerBox.classList.add('hidden');
+                if (tabsBox) tabsBox.classList.add('hidden');
+                if (joinFormEl) joinFormEl.classList.add('hidden');
+                if (signInFormEl) signInFormEl.classList.add('hidden');
+                if (successView) successView.classList.remove('hidden');
+            } catch(err) {
+                console.warn(err);
+                showAuthAlert('Error submitting registration. Please try again.');
+                resetJoinBtn();
+            }
+        };
+
+        function loginSuccess(userData, rememberMe = true) {
+            currentUserState = userData;
+            syncSniUnifiedStorage(userData, rememberMe);
 
             renderInterface();
             showToast(`Welcome, ${userData.fullName}!`);
@@ -1256,10 +1659,10 @@
         window.logoutUser = function() {
             currentUserState = null;
             activeCounterId = null;
-            localStorage.removeItem(STORAGE_CURRENT);
-            try { localStorage.removeItem('sni_unified_session'); } catch(e) {}
+            clearSniUnifiedStorage();
+            switchAuthTab('signin');
             renderInterface();
-            showToast('Logged out successfully');
+            showToast('Signed out successfully');
         };
 
         // Master View Renderer
@@ -2526,8 +2929,16 @@
             }
         }
 
-        // Initialize on load
+        // Initialize on load (sync SNI SSO & respect ?mode=join before rendering)
         window.addEventListener('load', () => {
+            syncSniSsoOnLoad();
+            const params = new URLSearchParams(window.location.search);
+            const authModeParam = params.get('mode');
+            if (authModeParam === 'join' || authModeParam === 'register') {
+                switchAuthTab('join');
+            } else {
+                switchAuthTab('signin');
+            }
             initRealtimeSync();
             renderInterface();
             checkUrlCounterParams();
