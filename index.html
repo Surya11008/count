@@ -755,8 +755,8 @@
                 <!-- Admin Users Table -->
                 <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
                     <div class="p-4 border-b border-slate-200 dark:border-slate-700 font-bold text-sm flex items-center justify-between">
-                        <span>Registered User Accounts Directory</span>
-                        <span class="text-xs text-slate-400">All registered system players</span>
+                        <span>Registered SNI User Accounts Directory</span>
+                        <span class="text-xs text-slate-400">Live synced from SNI Firebase (sni-org-in)</span>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse text-sm">
@@ -928,6 +928,52 @@
     <!-- Standalone Footer Banner -->
     <footer class="site-footer">© 2026 Preaching Counter. All Rights Reserved. &bull; Powered by <a href="https://sni.org.in" target="_blank" rel="noopener">SNI Network</a></footer>
 
+    <!-- SNI Official Firebase SDK (Realtime Database, Firestore & Analytics) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+        import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-analytics.js";
+        import { getDatabase, ref, onValue, set, update, remove } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+        import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI",
+            authDomain: "sni-org-in.firebaseapp.com",
+            databaseURL: "https://sni-org-in-default-rtdb.firebaseio.com",
+            projectId: "sni-org-in",
+            storageBucket: "sni-org-in.firebasestorage.app",
+            messagingSenderId: "717850324141",
+            appId: "1:717850324141:web:17280789950030ea386a24",
+            measurementId: "G-L3XR047S9Q"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const rtdb = getDatabase(app);
+        const fsDb = getFirestore(app);
+        let analytics = null;
+        isSupported().then((ok) => {
+            if (ok) analytics = getAnalytics(app);
+        }).catch(() => {});
+
+        window.SNI_FIREBASE = {
+            app,
+            rtdb,
+            fsDb,
+            get analytics() { return analytics; },
+            ref,
+            onValue,
+            set,
+            update,
+            remove,
+            collection,
+            doc,
+            onSnapshot,
+            setDoc,
+            deleteDoc,
+            getDocs
+        };
+        window.dispatchEvent(new Event('sni-firebase-ready'));
+    </script>
+
     <!-- App Logic JavaScript -->
     <script>
         // Storage Keys
@@ -1052,19 +1098,385 @@
             }
         }
 
+        let isMqttOnline = false;
+        let isFirebaseOnline = false;
+        let firebaseLiveInitialized = false;
+        const rtdbUsersCache = new Map();
+        const fsUsersCache = new Map();
+        const fsPendingCache = new Map();
+        const fsApprovedCache = new Map();
+        const sniUserLookup = new Map();
+        let sniLiveUsersList = [];
+        let knownCloudCounterIds = new Set();
+
         function updateMqttBadge(isOnline) {
+            isMqttOnline = !!isOnline;
+            renderSyncStatusBadge();
+        }
+
+        function renderSyncStatusBadge() {
             const badge = document.getElementById('mqttStatusBadge');
             const text = document.getElementById('mqttStatusText');
             if (!badge || !text) return;
             badge.classList.remove('hidden');
-            if (isOnline) {
+            if (isFirebaseOnline || isMqttOnline) {
                 badge.className = "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800";
-                text.innerText = "● Live Sync Connected";
+                text.innerText = isFirebaseOnline ? "● SNI Cloud & Live Sync" : "● Live Sync Connected";
             } else {
                 badge.className = "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800";
                 text.innerText = "Sync Standby";
             }
         }
+
+        function parseTimestampMs(val) {
+            if (!val) return 0;
+            if (typeof val === 'number') return val;
+            if (typeof val === 'object' && typeof val.seconds === 'number') return val.seconds * 1000;
+            const ms = Date.parse(String(val));
+            return isNaN(ms) ? 0 : ms;
+        }
+
+        function getLatestUserRecordTs(u) {
+            if (!u || typeof u !== 'object') return 0;
+            return Math.max(
+                parseTimestampMs(u.revokedAt),
+                parseTimestampMs(u.rejectedAt),
+                parseTimestampMs(u.approvedAt),
+                parseTimestampMs(u.updatedAt),
+                parseTimestampMs(u.verifiedAt),
+                parseTimestampMs(u.joinedAt),
+                parseTimestampMs(u.createdAt),
+                parseTimestampMs(u.registeredAt)
+            );
+        }
+
+        function normalizeSniUserRecord(raw, fallbackId) {
+            if (!raw || typeof raw !== 'object') return null;
+            const userId = String(raw.userId || raw.username || raw.id || fallbackId || '').trim();
+            if (!userId) return null;
+            const sniRole = String(raw.role || 'MEM').trim();
+            const lowerId = userId.toLowerCase();
+            const isAdm = ADMIN_IDS.includes(lowerId) || sniRole.toLowerCase() === 'admin';
+            const rawStatus = String(raw.status || '').toLowerCase();
+            return {
+                userId,
+                docId: String(fallbackId || userId),
+                fullName: String(raw.fullName || raw.displayName || raw.name || raw.nickname || userId).trim(),
+                contact: String(raw.contact || '').trim(),
+                phone: String(raw.phone || '').trim(),
+                email: String(raw.email || '').trim(),
+                password: String(raw.password || raw.plainPassword || ''),
+                plainPassword: String(raw.plainPassword || raw.password || ''),
+                personalPin: String(raw.personalPin || ''),
+                role: isAdm ? 'admin' : sniRole,
+                sniRole: isAdm ? 'ADMIN' : sniRole,
+                status: isAdm ? 'approved' : (rawStatus || 'unverified'),
+                joinedAt: raw.joinedAt || raw.createdAt || raw.registeredAt || '',
+                approvedAt: raw.approvedAt || '',
+                revokedAt: raw.revokedAt || '',
+                rejectedAt: raw.rejectedAt || '',
+                updatedAt: raw.updatedAt || '',
+                verifiedAt: raw.verifiedAt || '',
+                _ts: getLatestUserRecordTs(raw)
+            };
+        }
+
+        function rebuildLiveSniUsers() {
+            const keys = new Set([
+                ...fsUsersCache.keys(),
+                ...fsPendingCache.keys(),
+                ...rtdbUsersCache.keys()
+            ]);
+
+            const localUsers = JSON.parse(localStorage.getItem(STORAGE_USERS) || '[]');
+            const localCountMap = new Map();
+            localUsers.forEach(u => {
+                if (u && u.userId) localCountMap.set(u.userId.toLowerCase(), u.count || 0);
+            });
+
+            const mergedList = [];
+            sniUserLookup.clear();
+
+            keys.forEach((key) => {
+                const fsU = fsUsersCache.get(key) || null;
+                const pendU = fsPendingCache.get(key) || null;
+                const rtdbU = rtdbUsersCache.get(key) || null;
+                const baseFs = fsU || pendU;
+
+                let chosen = null;
+                if (baseFs && rtdbU) {
+                    const useRtdbStatus = rtdbU._ts >= baseFs._ts || (rtdbU.status && rtdbU.status !== 'unverified' && (baseFs.status === 'pending' || baseFs.status === 'unverified'));
+                    const chosenStatus = (baseFs.role === 'admin' || rtdbU.role === 'admin')
+                        ? 'approved'
+                        : (useRtdbStatus ? rtdbU.status : baseFs.status);
+                    chosen = {
+                        ...baseFs,
+                        ...rtdbU,
+                        userId: baseFs.userId || rtdbU.userId,
+                        docId: baseFs.docId || rtdbU.docId,
+                        fullName: rtdbU.fullName !== rtdbU.userId ? rtdbU.fullName : (baseFs.fullName || rtdbU.fullName),
+                        password: rtdbU.password || baseFs.password,
+                        plainPassword: rtdbU.plainPassword || baseFs.plainPassword,
+                        personalPin: baseFs.personalPin || rtdbU.personalPin || '',
+                        contact: rtdbU.contact || baseFs.contact || '',
+                        phone: rtdbU.phone || baseFs.phone || '',
+                        email: rtdbU.email || baseFs.email || '',
+                        role: (baseFs.role === 'admin' || rtdbU.role === 'admin') ? 'admin' : (rtdbU.sniRole || baseFs.sniRole || 'MEM'),
+                        sniRole: (baseFs.role === 'admin' || rtdbU.role === 'admin') ? 'ADMIN' : (rtdbU.sniRole || baseFs.sniRole || 'MEM'),
+                        status: chosenStatus
+                    };
+                } else {
+                    chosen = rtdbU || baseFs;
+                }
+
+                if (!chosen) return;
+                // Honor approved_registrations unless explicitly revoked/rejected
+                if (chosen.role !== 'admin' && chosen.status !== 'revoked' && chosen.status !== 'rejected' && fsApprovedCache.has(key)) {
+                    chosen.status = 'approved';
+                }
+
+                chosen.count = localCountMap.get(key) || 0;
+                mergedList.push(chosen);
+
+                // Index by all lookup aliases (case-insensitive)
+                [chosen.userId, chosen.docId, chosen.contact, chosen.phone, chosen.email]
+                    .filter(Boolean)
+                    .forEach(alias => sniUserLookup.set(String(alias).trim().toLowerCase(), chosen));
+            });
+
+            // Preserve any local guest users without overwriting synced SNI users
+            const guests = localUsers.filter(u => u && u.userId && String(u.userId).startsWith('guest_'));
+            sniLiveUsersList = mergedList.sort((a, b) => (a.fullName || a.userId).localeCompare(b.fullName || b.userId));
+            try {
+                localStorage.setItem(STORAGE_USERS, JSON.stringify([...sniLiveUsersList, ...guests]));
+            } catch(e) {}
+
+            syncLoggedInUserWithLiveFirebase();
+
+            const adminView = document.getElementById('adminView');
+            if (adminView && !adminView.classList.contains('hidden')) {
+                refreshAdminData();
+            }
+        }
+
+        function syncLoggedInUserWithLiveFirebase() {
+            if (!currentUserState || !currentUserState.userId) return;
+            const curId = String(currentUserState.userId).trim().toLowerCase();
+            if (curId.startsWith('guest_')) return;
+
+            const liveUser = sniUserLookup.get(curId);
+            if (!liveUser) return;
+
+            const isOverrideAdmin = isUserAdmin(currentUserState.userId, currentUserState.password);
+            if (!isOverrideAdmin && (liveUser.status === 'revoked' || liveUser.status === 'rejected')) {
+                showToast(`Your SNI account access was ${liveUser.status} by Administrator.`, 'error');
+                logoutUser();
+                return;
+            }
+
+            const newRole = (isOverrideAdmin || liveUser.role === 'admin') ? 'admin' : liveUser.role;
+            const changed =
+                liveUser.fullName !== currentUserState.fullName ||
+                newRole !== currentUserState.role ||
+                liveUser.status !== currentUserState.status;
+
+            if (changed) {
+                const prevRole = currentUserState.role;
+                currentUserState = {
+                    ...currentUserState,
+                    userId: liveUser.userId,
+                    fullName: liveUser.fullName,
+                    role: newRole,
+                    sniRole: liveUser.sniRole,
+                    status: liveUser.status
+                };
+                syncSniUnifiedStorage(currentUserState, true);
+
+                const navUsername = document.getElementById('navUsername');
+                if (navUsername) navUsername.innerText = currentUserState.fullName;
+                const hubWelcome = document.getElementById('hubWelcomeUser');
+                if (hubWelcome) hubWelcome.innerText = `Welcome, ${currentUserState.fullName}`;
+
+                if (prevRole !== newRole) {
+                    renderInterface();
+                }
+            }
+        }
+
+        function sanitizeForFirebase(obj) {
+            return JSON.parse(JSON.stringify(obj, (_, v) => (v === undefined ? null : v)));
+        }
+
+        async function syncCounterToFirebase(counterObj) {
+            if (!counterObj || !counterObj.id) return;
+            const payload = sanitizeForFirebase({
+                ...counterObj,
+                updatedAt: counterObj.updatedAt || Date.now()
+            });
+            const fb = window.SNI_FIREBASE;
+            if (fb && fb.rtdb && fb.fsDb) {
+                try { await fb.set(fb.ref(fb.rtdb, `preaching_counters/${counterObj.id}`), payload); } catch(e) {}
+                try { await fb.setDoc(fb.doc(fb.fsDb, 'preaching_counters', counterObj.id), payload, { merge: true }); } catch(e) {}
+            } else {
+                try {
+                    fetch(`${SNI_RTDB_BASE}/preaching_counters/${encodeURIComponent(counterObj.id)}.json`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    }).catch(() => {});
+                } catch(e) {}
+            }
+        }
+
+        async function deleteCounterFromFirebase(counterId) {
+            if (!counterId) return;
+            const fb = window.SNI_FIREBASE;
+            if (fb && fb.rtdb && fb.fsDb) {
+                try { await fb.remove(fb.ref(fb.rtdb, `preaching_counters/${counterId}`)); } catch(e) {}
+                try { await fb.deleteDoc(fb.doc(fb.fsDb, 'preaching_counters', counterId)); } catch(e) {}
+            } else {
+                try {
+                    fetch(`${SNI_RTDB_BASE}/preaching_counters/${encodeURIComponent(counterId)}.json`, {
+                        method: 'DELETE'
+                    }).catch(() => {});
+                } catch(e) {}
+            }
+        }
+
+        function applyCloudCountersUpdate(cloudMap, isFullRtdbSnapshot) {
+            let localCounters = JSON.parse(localStorage.getItem(STORAGE_COUNTERS) || '[]');
+            const localMap = new Map(localCounters.map(c => [c.id, c]));
+            let changed = false;
+
+            if (isFullRtdbSnapshot) {
+                // Remove counters that were explicitly deleted from cloud
+                for (const prevId of knownCloudCounterIds) {
+                    if (!cloudMap.has(prevId) && localMap.has(prevId)) {
+                        localMap.delete(prevId);
+                        changed = true;
+                    }
+                }
+                knownCloudCounterIds = new Set(cloudMap.keys());
+            }
+
+            cloudMap.forEach((cloudCounter, id) => {
+                if (!cloudCounter || !cloudCounter.id) return;
+                const normalized = {
+                    ...cloudCounter,
+                    members: Array.isArray(cloudCounter.members) ? cloudCounter.members : [],
+                    history: Array.isArray(cloudCounter.history) ? cloudCounter.history : []
+                };
+                const existing = localMap.get(id);
+                if (!existing) {
+                    localMap.set(id, normalized);
+                    changed = true;
+                } else {
+                    const cloudTs = normalized.updatedAt || 0;
+                    const localTs = existing.updatedAt || 0;
+                    const stateDiff = cloudTs > localTs || (cloudTs === localTs && JSON.stringify(normalized) !== JSON.stringify(existing));
+                    if (stateDiff) {
+                        localMap.set(id, normalized);
+                        changed = true;
+                    }
+                }
+            });
+
+            if (!changed) return;
+
+            const mergedCounters = Array.from(localMap.values());
+            localStorage.setItem(STORAGE_COUNTERS, JSON.stringify(mergedCounters));
+
+            if (currentUserState) {
+                if (currentUserState.role === 'admin') {
+                    populateAdminDropdownFilters();
+                    refreshAdminData();
+                } else if (activeCounterId) {
+                    if (localMap.has(activeCounterId)) {
+                        loadActiveCounterRoom(activeCounterId);
+                    } else {
+                        exitToCountersHub();
+                    }
+                } else {
+                    renderCountersHub();
+                }
+            }
+        }
+
+        function initFirebaseLiveSync() {
+            const fb = window.SNI_FIREBASE;
+            if (firebaseLiveInitialized || !fb) return;
+            firebaseLiveInitialized = true;
+
+            // 1. Real-time SNI Users from RTDB
+            fb.onValue(fb.ref(fb.rtdb, 'users'), (snap) => {
+                isFirebaseOnline = true;
+                renderSyncStatusBadge();
+                rtdbUsersCache.clear();
+                const val = snap.val();
+                if (val && typeof val === 'object') {
+                    Object.keys(val).forEach((key) => {
+                        const norm = normalizeSniUserRecord(val[key], key);
+                        if (norm) rtdbUsersCache.set(norm.userId.toLowerCase(), norm);
+                    });
+                }
+                rebuildLiveSniUsers();
+            }, (err) => console.warn('RTDB users listener warning:', err));
+
+            // 2. Real-time SNI Users from Firestore
+            fb.onSnapshot(fb.collection(fb.fsDb, 'users'), (snap) => {
+                isFirebaseOnline = true;
+                renderSyncStatusBadge();
+                fsUsersCache.clear();
+                snap.forEach((docSnap) => {
+                    const norm = normalizeSniUserRecord(docSnap.data(), docSnap.id);
+                    if (norm) fsUsersCache.set(norm.userId.toLowerCase(), norm);
+                });
+                rebuildLiveSniUsers();
+            }, (err) => console.warn('Firestore users listener warning:', err));
+
+            // 3. Real-time Pending Registrations from Firestore
+            fb.onSnapshot(fb.collection(fb.fsDb, 'pending_registrations'), (snap) => {
+                fsPendingCache.clear();
+                snap.forEach((docSnap) => {
+                    const norm = normalizeSniUserRecord(docSnap.data(), docSnap.id);
+                    if (norm) fsPendingCache.set(norm.userId.toLowerCase(), norm);
+                });
+                rebuildLiveSniUsers();
+            }, () => {});
+
+            // 4. Real-time Approved Registrations from Firestore
+            fb.onSnapshot(fb.collection(fb.fsDb, 'approved_registrations'), (snap) => {
+                fsApprovedCache.clear();
+                snap.forEach((docSnap) => {
+                    fsApprovedCache.set(docSnap.id.toLowerCase(), true);
+                });
+                rebuildLiveSniUsers();
+            }, () => {});
+
+            // 5. Real-time Preaching Counters from RTDB & Firestore
+            fb.onValue(fb.ref(fb.rtdb, 'preaching_counters'), (snap) => {
+                isFirebaseOnline = true;
+                renderSyncStatusBadge();
+                const val = snap.val();
+                const cloudMap = new Map();
+                if (val && typeof val === 'object') {
+                    Object.keys(val).forEach((id) => {
+                        if (val[id]) cloudMap.set(id, { id, ...val[id] });
+                    });
+                }
+                applyCloudCountersUpdate(cloudMap, true);
+            }, (err) => console.warn('RTDB counters listener warning:', err));
+
+            fb.onSnapshot(fb.collection(fb.fsDb, 'preaching_counters'), (snap) => {
+                const cloudMap = new Map();
+                snap.forEach((docSnap) => {
+                    cloudMap.set(docSnap.id, { id: docSnap.id, ...docSnap.data() });
+                });
+                if (cloudMap.size > 0) applyCloudCountersUpdate(cloudMap, false);
+            }, () => {});
+        }
+
+        window.addEventListener('sni-firebase-ready', initFirebaseLiveSync);
 
         function broadcastSyncEvent(eventObj) {
             if (syncChannel) {
@@ -1236,43 +1648,92 @@
             showAuthAlert('⏳ Waiting for Admin Approval: Your application has been submitted to Admin (info@sni.org.in). Please wait for Administrator approval before signing in.', 'info');
         };
 
-        // Query Unified SNI Account Database (RTDB primary + sni-org-in Firestore fallback, identical to sni.org.in)
-        async function querySniUser(userId) {
-            const cleanId = encodeURIComponent(userId);
+        // Query Unified SNI Account Database (Live Firebase map first + RTDB & Firestore REST fallback with case-insensitive lookup)
+        function parseFirestoreRestDoc(fsDoc, fallbackId) {
+            if (!fsDoc || !fsDoc.fields) return null;
+            const f = fsDoc.fields;
+            const docId = (fsDoc.name || '').split('/').pop() || fallbackId || '';
+            const raw = {
+                userId: f.userId?.stringValue || f.username?.stringValue || f.id?.stringValue || docId,
+                fullName: f.fullName?.stringValue || f.displayName?.stringValue || f.name?.stringValue || f.nickname?.stringValue || docId,
+                contact: f.contact?.stringValue || '',
+                email: f.email?.stringValue || '',
+                phone: f.phone?.stringValue || '',
+                password: f.password?.stringValue || f.plainPassword?.stringValue || '',
+                plainPassword: f.plainPassword?.stringValue || f.password?.stringValue || '',
+                personalPin: f.personalPin?.stringValue || '',
+                role: f.role?.stringValue || 'MEM',
+                status: f.status?.stringValue || 'pending',
+                joinedAt: f.createdAt?.stringValue || f.registeredAt?.stringValue || '',
+                approvedAt: f.approvedAt?.stringValue || f.approvedAt?.timestampValue || '',
+                revokedAt: f.revokedAt?.stringValue || f.revokedAt?.timestampValue || ''
+            };
+            return normalizeSniUserRecord(raw, docId);
+        }
+
+        async function querySniUser(rawInput) {
+            const trimmed = String(rawInput || '').trim();
+            const qLower = trimmed.toLowerCase();
+            if (!qLower) return null;
+
+            // 1. Live SDK cache lookup (covers RTDB + Firestore, mixed-case IDs, phone, email)
+            if (sniUserLookup.has(qLower)) {
+                return sniUserLookup.get(qLower);
+            }
+
+            // 2. Direct RTDB REST check (exact & lowercased)
+            for (const candidate of new Set([trimmed, qLower])) {
+                try {
+                    const rtdbRes = await fetch(`${SNI_RTDB_BASE}/users/${encodeURIComponent(candidate)}.json`);
+                    if (rtdbRes.ok) {
+                        const rtdbData = await rtdbRes.json();
+                        if (rtdbData) {
+                            const norm = normalizeSniUserRecord(rtdbData, candidate);
+                            if (norm) return norm;
+                        }
+                    }
+                } catch(e) {}
+            }
+
+            // 3. Direct Firestore REST check (exact & lowercased)
+            for (const candidate of new Set([trimmed, qLower])) {
+                try {
+                    const fsRes = await fetch(`https://firestore.googleapis.com/v1/projects/${SNI_FIREBASE_PROJECT}/databases/(default)/documents/users/${encodeURIComponent(candidate)}?key=${SNI_FIREBASE_API_KEY}`);
+                    if (fsRes.ok) {
+                        const fsDoc = await fsRes.json();
+                        const parsed = parseFirestoreRestDoc(fsDoc, candidate);
+                        if (parsed) return parsed;
+                    }
+                } catch(e) {}
+            }
+
+            // 4. Case-insensitive scan across RTDB & Firestore users (for phone/email or mixed-case like Rosy2547)
             try {
-                const rtdbRes = await fetch(`${SNI_RTDB_BASE}/users/${cleanId}.json`);
-                if (rtdbRes.ok) {
-                    const rtdbData = await rtdbRes.json();
-                    if (rtdbData) return rtdbData;
+                const rtdbAllRes = await fetch(`${SNI_RTDB_BASE}/users.json`);
+                if (rtdbAllRes.ok) {
+                    const allData = await rtdbAllRes.json();
+                    if (allData && typeof allData === 'object') {
+                        for (const key of Object.keys(allData)) {
+                            const norm = normalizeSniUserRecord(allData[key], key);
+                            if (norm && [norm.userId, norm.docId, norm.contact, norm.phone, norm.email]
+                                .some(v => v && String(v).trim().toLowerCase() === qLower)) {
+                                return norm;
+                            }
+                        }
+                    }
                 }
             } catch(e) {}
 
             try {
-                const fsRes = await fetch(`https://firestore.googleapis.com/v1/projects/${SNI_FIREBASE_PROJECT}/databases/(default)/documents/users/${cleanId}?key=${SNI_FIREBASE_API_KEY}`);
-                if (fsRes.ok) {
-                    const fsDoc = await fsRes.json();
-                    if (fsDoc && fsDoc.fields) {
-                        const f = fsDoc.fields;
-                        const userData = {
-                            userId: f.id?.stringValue || f.userId?.stringValue || userId,
-                            fullName: f.fullName?.stringValue || f.name?.stringValue || userId,
-                            contact: f.contact?.stringValue || '',
-                            email: f.email?.stringValue || '',
-                            phone: f.phone?.stringValue || '',
-                            password: f.password?.stringValue || f.plainPassword?.stringValue || '',
-                            role: f.role?.stringValue || 'MEM',
-                            status: f.status?.stringValue || 'pending',
-                            contactVerified: true,
-                            emailVerified: true,
-                            joinedAt: f.createdAt?.stringValue || f.registeredAt?.stringValue || new Date().toISOString()
-                        };
-                        // Self-heal back to RTDB
-                        fetch(`${SNI_RTDB_BASE}/users/${cleanId}.json`, {
-                            method: 'PUT',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(userData)
-                        }).catch(() => {});
-                        return userData;
+                const fsListRes = await fetch(`https://firestore.googleapis.com/v1/projects/${SNI_FIREBASE_PROJECT}/databases/(default)/documents/users?pageSize=200&key=${SNI_FIREBASE_API_KEY}`);
+                if (fsListRes.ok) {
+                    const fsList = await fsListRes.json();
+                    for (const docItem of (fsList.documents || [])) {
+                        const norm = parseFirestoreRestDoc(docItem);
+                        if (norm && [norm.userId, norm.docId, norm.contact, norm.phone, norm.email]
+                            .some(v => v && String(v).trim().toLowerCase() === qLower)) {
+                            return norm;
+                        }
                     }
                 }
             } catch(e) {}
@@ -1416,17 +1877,18 @@
             } catch(e) {}
         }
 
-        // 1. SIGN IN SUBMISSION (Identical to sni.org.in/auth.html)
+        // 1. SIGN IN SUBMISSION (Identical to sni.org.in/auth.html + supports password & personalPin)
         window.handleSignInSubmit = async function(event) {
             event.preventDefault();
             clearAuthAlert();
 
             const submitBtn = document.getElementById('authSubmitBtn');
-            const userIdInput = document.getElementById('authUserId').value.trim().toLowerCase();
+            const rawUserId = document.getElementById('authUserId').value.trim();
+            const userIdInput = rawUserId.toLowerCase();
             const passwordInput = document.getElementById('authPassword').value.trim();
             const rememberMe = document.getElementById('rememberMeCheckbox')?.checked !== false;
 
-            if (!userIdInput || !passwordInput) {
+            if (!rawUserId || !passwordInput) {
                 showAuthAlert('Please provide both SNI ID and SNI Password.');
                 return;
             }
@@ -1451,6 +1913,7 @@
                         userId: 'surya11008',
                         fullName: 'Surya',
                         role: 'admin',
+                        sniRole: 'ADMIN',
                         status: 'approved',
                         password: passwordInput,
                         joinedAt: new Date().toISOString()
@@ -1467,21 +1930,23 @@
                 }
 
                 // B. Query Unified SNI RTDB & Firestore
-                const userData = await querySniUser(userIdInput);
+                const userData = await querySniUser(rawUserId);
 
                 if (!userData) {
-                    showAuthAlert(`⚠️ Account "${userIdInput}" not found. Click "✨ Join" to submit a registration request.`);
+                    showAuthAlert(`⚠️ Account "${rawUserId}" not found. Click "✨ Join" to submit a registration request.`);
                     resetBtn();
                     return;
                 }
 
-                if (userData.password !== passwordInput) {
+                const validSecrets = [userData.password, userData.plainPassword, userData.personalPin].filter(Boolean);
+                if (!validSecrets.includes(passwordInput)) {
                     showAuthAlert('⚠️ Incorrect password. Please try again.');
                     resetBtn();
                     return;
                 }
 
-                const isAdmin = isUserAdmin(userIdInput, passwordInput) || userData.role === 'admin' || userData.role === 'ADMIN';
+                const roleStr = String(userData.role || '').toLowerCase();
+                const isAdmin = isUserAdmin(userData.userId || userIdInput, passwordInput) || roleStr === 'admin';
                 const isApproved = isAdmin || userData.status === 'approved';
                 if (!isApproved) {
                     if (userData.status === 'rejected') {
@@ -1497,9 +1962,11 @@
 
                 const normalizedUser = {
                     ...userData,
-                    userId: userData.userId || userIdInput,
-                    fullName: userData.fullName || userData.name || userIdInput,
-                    role: isAdmin ? 'admin' : (userData.role || 'member')
+                    userId: userData.userId || rawUserId,
+                    fullName: userData.fullName || userData.name || rawUserId,
+                    password: passwordInput,
+                    role: isAdmin ? 'admin' : (userData.role || 'member'),
+                    status: 'approved'
                 };
                 const idx = storedUsers.findIndex(u => u.userId.toLowerCase() === normalizedUser.userId.toLowerCase());
                 if (idx !== -1) storedUsers[idx] = normalizedUser;
@@ -1994,6 +2461,7 @@
                 creatorId: curId,
                 creatorName: curName,
                 createdAt: new Date().toISOString(),
+                updatedAt: Date.now(),
                 status: 'active',
                 members: [
                     {
@@ -2024,6 +2492,7 @@
             closeNewCounterModal();
             showToast(`Counter "${nameInput}" created successfully!`);
 
+            syncCounterToFirebase(newCounter);
             broadcastSyncEvent({ type: 'COUNTER_STATE_SYNC', counter: newCounter });
 
             // Immediately open the created counter room
@@ -2043,6 +2512,7 @@
                 renderCountersHub();
             }
 
+            deleteCounterFromFirebase(counterId);
             broadcastSyncEvent({ type: 'ADMIN_TRIGGER', counterId: counterId });
             showToast('Counter deleted successfully');
         };
@@ -2075,6 +2545,7 @@
             
             // Recalculate combined total from all members
             counterObj.totalCount = (counterObj.members || []).reduce((acc, m) => acc + (m.count || 0), 0);
+            counterObj.updatedAt = Date.now();
 
             if (idx !== -1) {
                 counters[idx] = counterObj;
@@ -2083,7 +2554,8 @@
             }
             localStorage.setItem(STORAGE_COUNTERS, JSON.stringify(counters));
 
-            // Sync with other tabs and devices
+            // Sync to SNI Firebase (RTDB + Firestore) and MQTT/BroadcastChannel
+            syncCounterToFirebase(counterObj);
             broadcastSyncEvent({
                 type: 'COUNTER_STATE_SYNC',
                 counter: counterObj,
@@ -2443,30 +2915,36 @@
             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
         };
 
-        // Manual Add Member by User ID
-        window.manualAddMemberToCurrentCounter = function() {
+        // Manual Add Member by SNI ID (resolves from live SNI Firebase users)
+        window.manualAddMemberToCurrentCounter = async function() {
             const input = document.getElementById('manualAddUserIdInput');
             if (!input) return;
-            const targetId = input.value.trim().toLowerCase();
-            if (!targetId) {
-                showToast('Please enter a User ID', 'error');
+            const rawTarget = input.value.trim();
+            const targetKey = rawTarget.toLowerCase();
+            if (!targetKey) {
+                showToast('Please enter an SNI ID', 'error');
                 return;
             }
 
             const counter = getActiveCounter();
             if (!counter) return;
 
-            if (counter.members.some(m => m.userId.toLowerCase() === targetId)) {
-                showToast(`User ${targetId} is already in this counter`, 'error');
+            let userObj = sniUserLookup.get(targetKey);
+            if (!userObj) {
+                let allUsers = JSON.parse(localStorage.getItem(STORAGE_USERS) || '[]');
+                userObj = allUsers.find(u => u.userId && u.userId.toLowerCase() === targetKey) || await querySniUser(rawTarget);
+            }
+
+            const resolvedId = userObj ? userObj.userId : rawTarget;
+            const memberName = userObj ? (userObj.fullName || userObj.userId) : (rawTarget.charAt(0).toUpperCase() + rawTarget.slice(1));
+
+            if (counter.members.some(m => m.userId.toLowerCase() === resolvedId.toLowerCase())) {
+                showToast(`${memberName} (${resolvedId}) is already in this counter`, 'error');
                 return;
             }
 
-            let allUsers = JSON.parse(localStorage.getItem(STORAGE_USERS) || '[]');
-            let userObj = allUsers.find(u => u.userId.toLowerCase() === targetId);
-            const memberName = userObj ? userObj.fullName : (targetId.charAt(0).toUpperCase() + targetId.slice(1));
-
             const newMember = {
-                userId: targetId,
+                userId: resolvedId,
                 fullName: memberName,
                 count: 0,
                 status: 'active',
@@ -2660,7 +3138,9 @@
                 member.status = 'active'; // re-activate if previously completed
             }
 
+            counter.updatedAt = Date.now();
             localStorage.setItem(STORAGE_COUNTERS, JSON.stringify(counters));
+            syncCounterToFirebase(counter);
 
             // Broadcast join event so the host's screen instantly shows the partner!
             broadcastSyncEvent({
@@ -2865,23 +3345,53 @@
                 }
             }
 
-            // Render Users Table
+            // Render Users Table (Live SNI Firebase Users)
             const usersTbody = document.getElementById('adminUsersTableBody');
             if (usersTbody) {
+                const userCountTotals = new Map();
+                counters.forEach(c => {
+                    (c.members || []).forEach(m => {
+                        if (!m || !m.userId) return;
+                        const k = m.userId.toLowerCase();
+                        userCountTotals.set(k, (userCountTotals.get(k) || 0) + (m.count || 0));
+                    });
+                });
+
                 usersTbody.innerHTML = users.map(u => {
-                    const isProtected = u.role === 'admin' || u.userId === 'admin' || u.userId === 'surya11008';
+                    const uidLower = String(u.userId || '').toLowerCase();
+                    const isProtected = u.role === 'admin' || uidLower === 'admin' || uidLower === 'surya11008' || uidLower === 'surya';
+                    const isApproved = isProtected || u.status === 'approved';
+                    const statusLabel = isProtected ? 'Owner' : (u.status || 'unverified');
+                    const statusColors = {
+                        approved: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+                        pending: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+                        rejected: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
+                        revoked: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
+                        Owner: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+                    };
+                    const statusCls = statusColors[statusLabel] || 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300';
+                    const liveCount = userCountTotals.get(uidLower) || u.count || 0;
+                    const contactSub = u.contact || u.phone || u.email ? ` &bull; ${escapeHtml(u.contact || u.phone || u.email)}` : '';
+                    const safeId = String(u.userId || '').replace(/'/g, "\\'");
+
                     return `
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition">
                             <td class="p-3.5">
-                                <p class="font-bold text-slate-800 dark:text-slate-100">${escapeHtml(u.fullName)}</p>
-                                <p class="text-xs text-slate-400 font-mono">${u.userId}</p>
+                                <p class="font-bold text-slate-800 dark:text-slate-100">${escapeHtml(u.fullName || u.userId)}</p>
+                                <p class="text-xs text-slate-400 font-mono">@${escapeHtml(u.userId)}${contactSub}</p>
                             </td>
                             <td class="p-3.5">
-                                <span class="px-2.5 py-1 text-xs font-bold rounded-full ${u.role === 'admin' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}">${u.role}</span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="px-2.5 py-0.5 text-xs font-bold rounded-full ${isProtected ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200'}">${escapeHtml(u.sniRole || u.role || 'MEM')}</span>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-full uppercase ${statusCls}">${escapeHtml(statusLabel)}</span>
+                                </div>
                             </td>
-                            <td class="p-3.5 font-bold text-brand-600 dark:text-brand-400">${u.count || 0}</td>
-                            <td class="p-3.5 text-right">
-                                ${!isProtected ? `<button onclick="adminRemoveUser('${u.userId}')" class="px-3 py-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg text-xs font-semibold transition"><i class="fa-solid fa-trash mr-1"></i> Remove</button>` : '<span class="text-xs text-slate-400">Protected</span>'}
+                            <td class="p-3.5 font-bold text-brand-600 dark:text-brand-400">${liveCount}</td>
+                            <td class="p-3.5 text-right space-x-1 whitespace-nowrap">
+                                ${!isProtected ? `
+                                    ${!isApproved ? `<button onclick="adminApproveUser('${safeId}')" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-semibold transition">Approve</button>` : `<button onclick="adminRevokeUser('${safeId}')" class="px-2.5 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg text-xs font-semibold transition">Revoke</button>`}
+                                    <button onclick="adminRemoveUser('${safeId}')" class="px-2.5 py-1 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg text-xs font-semibold transition"><i class="fa-solid fa-trash mr-1"></i> Remove</button>
+                                ` : '<span class="text-xs text-slate-400">Protected</span>'}
                             </td>
                         </tr>
                     `;
@@ -2898,12 +3408,76 @@
             loadActiveCounterRoom(counterId);
         };
 
-        window.adminRemoveUser = function(userId) {
+        async function updateSniUserStatusInCloud(userId, newStatus) {
+            const live = sniUserLookup.get(String(userId || '').toLowerCase());
+            const rtdbKey = String(live?.userId || userId).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+            const fsKey = live?.docId || live?.userId || userId;
+            const nowIso = new Date().toISOString();
+            const patchObj = { status: newStatus, updatedAt: nowIso };
+            if (newStatus === 'approved') {
+                patchObj.approvedAt = nowIso;
+                patchObj.approvedBy = currentUserState?.userId || 'admin';
+            } else if (newStatus === 'revoked') {
+                patchObj.revokedAt = nowIso;
+            }
+
+            const fb = window.SNI_FIREBASE;
+            for (const key of new Set([userId, rtdbKey, fsKey].filter(Boolean))) {
+                try {
+                    if (fb && fb.rtdb) await fb.update(fb.ref(fb.rtdb, `users/${key}`), patchObj);
+                    else await fetch(`${SNI_RTDB_BASE}/users/${encodeURIComponent(key)}.json`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(patchObj)
+                    });
+                } catch(e) {}
+
+                try {
+                    if (fb && fb.fsDb) await fb.setDoc(fb.doc(fb.fsDb, 'users', key), patchObj, { merge: true });
+                } catch(e) {}
+            }
+
+            if (newStatus === 'approved' && fb && fb.fsDb) {
+                try {
+                    await fb.setDoc(fb.doc(fb.fsDb, 'approved_registrations', fsKey), { id: fsKey, status: 'approved', approvedAt: nowIso }, { merge: true });
+                    await fb.deleteDoc(fb.doc(fb.fsDb, 'pending_registrations', fsKey));
+                } catch(e) {}
+            }
+        }
+
+        window.adminApproveUser = async function(userId) {
+            await updateSniUserStatusInCloud(userId, 'approved');
+            showToast(`SNI user "${userId}" approved and synced!`);
+        };
+
+        window.adminRevokeUser = async function(userId) {
+            if (!confirm(`Revoke SNI login access for "${userId}"?`)) return;
+            await updateSniUserStatusInCloud(userId, 'revoked');
+            showToast(`SNI user "${userId}" revoked across SNI!`);
+        };
+
+        window.adminRemoveUser = async function(userId) {
             if (!confirm(`Are you sure you want to remove user "${userId}"?`)) return;
+            const live = sniUserLookup.get(String(userId || '').toLowerCase());
+            const rtdbKey = String(live?.userId || userId).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+            const fsKey = live?.docId || live?.userId || userId;
+            const fb = window.SNI_FIREBASE;
+            for (const key of new Set([userId, rtdbKey, fsKey].filter(Boolean))) {
+                try {
+                    if (fb && fb.rtdb) await fb.remove(fb.ref(fb.rtdb, `users/${key}`));
+                    else await fetch(`${SNI_RTDB_BASE}/users/${encodeURIComponent(key)}.json`, { method: 'DELETE' });
+                } catch(e) {}
+                try {
+                    if (fb && fb.fsDb) {
+                        await fb.deleteDoc(fb.doc(fb.fsDb, 'users', key));
+                        await fb.deleteDoc(fb.doc(fb.fsDb, 'pending_registrations', key));
+                    }
+                } catch(e) {}
+            }
             let users = JSON.parse(localStorage.getItem(STORAGE_USERS) || '[]');
             users = users.filter(u => u.userId.toLowerCase() !== userId.toLowerCase());
             localStorage.setItem(STORAGE_USERS, JSON.stringify(users));
-            showToast(`User ${userId} removed successfully`);
+            showToast(`User ${userId} removed across SNI!`);
             refreshAdminData();
         };
 
@@ -2929,7 +3503,7 @@
             }
         }
 
-        // Initialize on load (sync SNI SSO & respect ?mode=join before rendering)
+        // Initialize on load (sync SNI SSO, start Firebase real-time listeners & respect ?mode=join)
         window.addEventListener('load', () => {
             syncSniSsoOnLoad();
             const params = new URLSearchParams(window.location.search);
@@ -2939,6 +3513,7 @@
             } else {
                 switchAuthTab('signin');
             }
+            initFirebaseLiveSync();
             initRealtimeSync();
             renderInterface();
             checkUrlCounterParams();
