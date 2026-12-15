@@ -938,6 +938,55 @@
         </div>
     </div>
 
+    <!-- MODAL 5: PWA INSTALL APP POPUP -->
+    <div id="installAppModal" onclick="if (event.target === this) dismissInstallPopup(true)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 max-w-sm w-full rounded-3xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-700 p-6 text-center relative space-y-4">
+            <button type="button" onclick="dismissInstallPopup(true)" aria-label="Close install popup" class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+
+            <div class="w-16 h-16 bg-brand-600 text-white rounded-2xl shadow-lg shadow-brand-600/25 flex items-center justify-center mx-auto" aria-hidden="true">
+                <svg class="w-11 h-11" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <mask id="installPopupBubbleMask" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+                            <rect width="32" height="32" fill="white"/>
+                            <path d="M10.4 7.5H15.4M12.9 5V10" stroke="black" stroke-width="2.1" stroke-linecap="round"/>
+                            <path d="M18.2 6.2L19.9 4.8V10.2M18.2 10.2H21.6" stroke="black" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                        </mask>
+                    </defs>
+                    <path d="M11 2H21C22.933 2 24.5 3.567 24.5 5.5V9.5C24.5 11.433 22.933 13 21 13H16.2L11.8 15.6L13.2 13H11C9.067 13 7.5 11.433 7.5 9.5V5.5C7.5 3.567 9.067 2 11 2Z" fill="currentColor" mask="url(#installPopupBubbleMask)"/>
+                    <circle cx="7.5" cy="19" r="3" fill="currentColor"/>
+                    <path d="M2 28.5C2 25.1 4.4 23.2 7.5 23.2C10.6 23.2 13 25.1 13 28.5C13 29.05 12.55 29.5 12 29.5H3C2.45 29.5 2 29.05 2 28.5Z" fill="currentColor"/>
+                    <circle cx="24.5" cy="19" r="3" fill="currentColor"/>
+                    <path d="M19 28.5C19 25.1 21.4 23.2 24.5 23.2C27.6 23.2 30 25.1 30 28.5C30 29.05 29.55 29.5 29 29.5H20C19.45 29.5 19 29.05 19 28.5Z" fill="currentColor"/>
+                </svg>
+            </div>
+
+            <div>
+                <h3 class="font-extrabold text-lg text-slate-900 dark:text-slate-100">Simple Preaching Counter</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Install app on your device for quick access, offline support &amp; live sync.</p>
+            </div>
+
+            <div id="installFallbackGuide" class="hidden text-left bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-700/50 rounded-2xl p-3.5 text-xs text-slate-700 dark:text-slate-200 space-y-1">
+                <p class="font-bold text-brand-700 dark:text-brand-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span>How to Install</span>
+                </p>
+                <p id="installFallbackGuideText" class="leading-relaxed"></p>
+            </div>
+
+            <div class="flex flex-col gap-2 pt-1">
+                <button type="button" id="installPopupConfirmBtn" onclick="triggerPwaInstall()" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-sm transition shadow-lg shadow-brand-600/25 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-download"></i>
+                    <span>Install</span>
+                </button>
+                <button type="button" onclick="dismissInstallPopup(true)" class="w-full py-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition">
+                    Not now
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- CUSTOM TOAST / NOTIFICATION -->
     <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none" style="z-index: 100000;"></div>
 
@@ -3546,6 +3595,77 @@
 
         let deferredPrompt = null;
         const installBtn = document.getElementById('site-install-button');
+        const installAppModal = document.getElementById('installAppModal');
+        const installFallbackGuide = document.getElementById('installFallbackGuide');
+        const installFallbackGuideText = document.getElementById('installFallbackGuideText');
+        const INSTALL_DISMISS_KEY = 'pwa_install_prompt_dismissed_at';
+        const INSTALL_DISMISS_TTL_MS = 24 * 60 * 60 * 1000;
+
+        function isStandaloneMode() {
+            return window.matchMedia('(display-mode: standalone)').matches
+                || window.matchMedia('(display-mode: window-controls-overlay)').matches
+                || navigator.standalone === true;
+        }
+
+        function wasInstallDismissedRecently() {
+            try {
+                const raw = localStorage.getItem(INSTALL_DISMISS_KEY);
+                if (!raw) return false;
+                return (Date.now() - Number(raw)) < INSTALL_DISMISS_TTL_MS;
+            } catch (err) {
+                return false;
+            }
+        }
+
+        function getManualInstallMessage() {
+            const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent)
+                || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            if (isIos) {
+                return 'Safari లో కింద ఉన్న Share (⬆) బటన్ నొక్కి, "Add to Home Screen" ఎంచుకోండి.';
+            }
+            return 'మీ బ్రౌజర్ మెనూ (3 చుక్కలు ⋮ లేదా address bar లో Install ఐకాన్) నొక్కి, "Install app" లేదా "Add to Home screen" ఎంచుకోండి.';
+        }
+
+        window.openInstallPopup = function(showGuideIfUnavailable = false) {
+            if (!installAppModal || isStandaloneMode()) return;
+            if (installFallbackGuide && installFallbackGuideText) {
+                if (showGuideIfUnavailable && !deferredPrompt) {
+                    installFallbackGuideText.textContent = getManualInstallMessage();
+                    installFallbackGuide.classList.remove('hidden');
+                } else {
+                    installFallbackGuide.classList.add('hidden');
+                }
+            }
+            installAppModal.classList.remove('hidden');
+        };
+
+        window.dismissInstallPopup = function(rememberDismissal = true) {
+            if (installAppModal) {
+                installAppModal.classList.add('hidden');
+            }
+            if (rememberDismissal) {
+                try {
+                    localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now()));
+                } catch (err) {}
+            }
+        };
+
+        window.triggerPwaInstall = async function() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                deferredPrompt = null;
+                if (outcome === 'accepted') {
+                    if (installBtn) installBtn.style.display = 'none';
+                    dismissInstallPopup(false);
+                }
+                return;
+            }
+            if (installFallbackGuide && installFallbackGuideText) {
+                installFallbackGuideText.textContent = getManualInstallMessage();
+                installFallbackGuide.classList.remove('hidden');
+            }
+        };
 
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
@@ -3553,36 +3673,47 @@
             if (installBtn) {
                 installBtn.style.display = 'inline-flex';
             }
+            if (installFallbackGuide) {
+                installFallbackGuide.classList.add('hidden');
+            }
+            if (!isStandaloneMode() && !wasInstallDismissedRecently()) {
+                const quickJoinModal = document.getElementById('quickJoinModal');
+                if (!quickJoinModal || quickJoinModal.classList.contains('hidden')) {
+                    setTimeout(() => openInstallPopup(false), 600);
+                }
+            }
         });
 
         window.addEventListener('appinstalled', () => {
             if (installBtn) {
                 installBtn.style.display = 'none';
             }
+            dismissInstallPopup(false);
             deferredPrompt = null;
         });
 
         // Hide install button if already launched in standalone PWA app mode
-        if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) {
+        if (isStandaloneMode()) {
             if (installBtn) installBtn.style.display = 'none';
+        } else {
+            window.addEventListener('load', () => {
+                setTimeout(() => {
+                    const quickJoinModal = document.getElementById('quickJoinModal');
+                    const isQuickJoinOpen = quickJoinModal && !quickJoinModal.classList.contains('hidden');
+                    const isPopupOpen = installAppModal && !installAppModal.classList.contains('hidden');
+                    if (!isStandaloneMode() && !wasInstallDismissedRecently() && !isQuickJoinOpen && !isPopupOpen) {
+                        openInstallPopup(false);
+                    }
+                }, 1200);
+            });
         }
 
         if (installBtn) {
             installBtn.addEventListener('click', async () => {
                 if (deferredPrompt) {
-                    deferredPrompt.prompt();
-                    const { outcome } = await deferredPrompt.userChoice;
-                    if (outcome === 'accepted') {
-                        installBtn.style.display = 'none';
-                    }
-                    deferredPrompt = null;
+                    await triggerPwaInstall();
                 } else {
-                    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-                    if (isIos) {
-                        alert('ఈ యాప్‌ను ఇన్‌స్టాల్ చేయడానికి Safari లో షేర్ (Share) బటన్ నొక్కి, "Add to Home Screen" ను ఎంచుకోండి.');
-                    } else {
-                        alert('ఈ యాప్‌ను ఇన్‌స్టాల్ చేయడానికి మీ బ్రౌజర్ మెనూ (3 చుక్కలు ⋮) నొక్కి, "Install app" లేదా "Add to Home screen" ను ఎంచుకోండి.');
-                    }
+                    openInstallPopup(true);
                 }
             });
         }
