@@ -1,13 +1,15 @@
-const CACHE_NAME = "counter-pwa-v7";
+const CACHE_NAME = "counter-pwa-v8";
 const ASSETS = [
   "./",
   "./index.html",
   "./site-pages.css",
   "./manifest.webmanifest",
+  "./Images/site-icon.svg",
   "./Images/sni-logo.png",
   "./Images/favicon-32.png",
   "./Images/pwa-icon-192.png",
-  "./Images/pwa-icon-512.png"
+  "./Images/pwa-icon-512.png",
+  "./Images/pwa-icon-maskable-512.png"
 ];
 
 self.addEventListener("install", event => {
