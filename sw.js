@@ -1,4 +1,4 @@
-const CACHE_NAME = "counter-pwa-v9";
+const CACHE_NAME = "counter-pwa-v10";
 const ASSETS = [
   "./",
   "./index.html",

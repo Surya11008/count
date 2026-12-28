@@ -125,6 +125,9 @@
             opacity: 1;
             transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
         }
+        #countMovieIntro.intro-hidden {
+            display: none !important;
+        }
         #countMovieIntro.intro-exiting {
             opacity: 0;
             pointer-events: none;
@@ -135,8 +138,10 @@
             background:
                 radial-gradient(circle at 50% 42%, rgba(34, 197, 94, 0.28) 0%, rgba(22, 163, 74, 0.08) 32%, transparent 65%),
                 radial-gradient(circle at 50% 58%, rgba(245, 199, 94, 0.14) 0%, transparent 45%);
-            animation: introStageCamera 3.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
             pointer-events: none;
+        }
+        #countMovieIntro.intro-playing .intro-spotlight {
+            animation: introStageCamera 3.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
         #countMovieIntro .intro-vignette {
             position: absolute;
@@ -168,8 +173,10 @@
             background: linear-gradient(90deg, transparent 0%, rgba(74, 222, 128, 0.85) 35%, #fef08a 50%, rgba(74, 222, 128, 0.85) 65%, transparent 100%);
             box-shadow: 0 0 24px rgba(74, 222, 128, 0.75);
             opacity: 0;
-            animation: introFlareSweep 1.35s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards;
             pointer-events: none;
+        }
+        #countMovieIntro.intro-playing .intro-flare {
+            animation: introFlareSweep 1.35s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards;
         }
 
         #countMovieIntro .intro-center {
@@ -195,8 +202,10 @@
             color: #f5c75e;
             opacity: 0;
             transform: translateY(8px);
-            animation: introFadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.16s forwards;
             margin-bottom: 18px;
+        }
+        #countMovieIntro.intro-playing .intro-presents {
+            animation: introFadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.16s forwards;
         }
 
         #countMovieIntro .intro-logo-wrap {
@@ -209,6 +218,8 @@
             margin-bottom: 18px;
             opacity: 0;
             transform: scale(0.5);
+        }
+        #countMovieIntro.intro-playing .intro-logo-wrap {
             animation: introLogoPop 0.85s cubic-bezier(0.2, 0.9, 0.25, 1.08) 0.32s forwards;
         }
         #countMovieIntro .intro-pulse-ring {
@@ -217,6 +228,8 @@
             border-radius: 26px;
             border: 2px solid rgba(74, 222, 128, 0.7);
             opacity: 0;
+        }
+        #countMovieIntro.intro-playing .intro-pulse-ring {
             animation: introPulseRing 1.4s ease-out 0.6s forwards;
         }
         #countMovieIntro .intro-logo-badge {
@@ -251,6 +264,8 @@
             filter: blur(8px) drop-shadow(0 8px 28px rgba(34, 197, 94, 0.42));
             opacity: 0;
             transform: scale(1.16);
+        }
+        #countMovieIntro.intro-playing .intro-title {
             animation: introTitleFocus 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.72s forwards;
         }
         #countMovieIntro .intro-title-sheen {
@@ -262,8 +277,10 @@
             background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
             transform: skewX(-20deg);
             opacity: 0;
-            animation: introSheen 0.9s ease-in-out 1.45s forwards;
             pointer-events: none;
+        }
+        #countMovieIntro.intro-playing .intro-title-sheen {
+            animation: introSheen 0.9s ease-in-out 1.45s forwards;
         }
 
         #countMovieIntro .intro-divider {
@@ -274,6 +291,8 @@
             background: linear-gradient(90deg, transparent, #4ade80 30%, #f5c75e 50%, #4ade80 70%, transparent);
             transform: scaleX(0);
             opacity: 0;
+        }
+        #countMovieIntro.intro-playing .intro-divider {
             animation: introDividerExpand 0.65s cubic-bezier(0.16, 1, 0.3, 1) 1.2s forwards;
         }
         #countMovieIntro .intro-tagline {
@@ -284,14 +303,19 @@
             color: rgba(226, 232, 240, 0.92);
             opacity: 0;
             transform: translateY(8px);
+        }
+        #countMovieIntro.intro-playing .intro-tagline {
             animation: introFadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) 1.42s forwards;
         }
 
-        #countMovieIntro .intro-skip {
+        #countMovieIntro .intro-skip,
+        #countMovieIntro .intro-sound-pill {
             position: absolute;
-            right: 18px;
             bottom: calc(clamp(24px, 6.5vh, 54px) + 14px);
             z-index: 4;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             padding: 6px 14px;
             border-radius: 999px;
             background: rgba(255, 255, 255, 0.1);
@@ -303,10 +327,26 @@
             text-transform: uppercase;
             backdrop-filter: blur(8px);
             opacity: 0;
-            animation: introFadeUp 0.4s ease 0.45s forwards;
-            transition: background 0.2s ease, transform 0.2s ease;
+            transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
         }
-        #countMovieIntro .intro-skip:hover {
+        #countMovieIntro .intro-skip {
+            right: 18px;
+        }
+        #countMovieIntro .intro-sound-pill {
+            left: 18px;
+        }
+        #countMovieIntro .intro-sound-pill.intro-sound-prompt {
+            background: rgba(22, 163, 74, 0.38);
+            border-color: rgba(74, 222, 128, 0.75);
+            color: #ffffff;
+            box-shadow: 0 0 18px rgba(34, 197, 94, 0.35);
+        }
+        #countMovieIntro.intro-playing .intro-skip,
+        #countMovieIntro.intro-playing .intro-sound-pill {
+            animation: introFadeUp 0.4s ease 0.35s forwards;
+        }
+        #countMovieIntro .intro-skip:hover,
+        #countMovieIntro .intro-sound-pill:hover {
             background: rgba(255, 255, 255, 0.2);
             transform: translateY(-1px);
         }
@@ -358,7 +398,7 @@
 <body class="h-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-200 flex flex-col justify-between">
 
     <!-- Cinematic Movie Title Intro Clip -->
-    <div id="countMovieIntro" role="dialog" aria-label="Count app intro" onclick="finishMovieIntro()">
+    <div id="countMovieIntro" class="intro-playing" role="dialog" aria-label="Count app intro" onclick="handleMovieIntroBackdropTap()">
         <div class="intro-spotlight"></div>
         <div class="intro-vignette"></div>
         <div class="intro-flare"></div>
@@ -394,6 +434,9 @@
             <div class="intro-tagline">Connect &bull; Preach &bull; Count Live</div>
         </div>
 
+        <button type="button" id="introSoundPill" class="intro-sound-pill" onclick="event.stopPropagation(); toggleMovieIntroSound();" aria-label="Toggle intro sound">
+            <i class="fa-solid fa-volume-high"></i><span>Sound On</span>
+        </button>
         <button type="button" class="intro-skip" onclick="event.stopPropagation(); finishMovieIntro();" aria-label="Skip intro">Skip &rsaquo;</button>
     </div>
 
@@ -3914,6 +3957,242 @@ window.showToast = function(message, type = 'success') {
         let pendingInstallAutoPopup = false;
         const movieIntroEl = document.getElementById('countMovieIntro');
         let movieIntroAutoTimer = null;
+        let movieIntroHideTimer = null;
+        let introAudioCtx = null;
+        let introAudioMuted = false;
+        let introAudioNeedsTap = false;
+        let introJustUnlockedAt = 0;
+        let introAudioPlayingThisRun = false;
+        let introActiveNodes = [];
+        let lastAppHiddenAt = 0;
+
+        function updateIntroSoundPill(state) {
+            const pill = document.getElementById('introSoundPill');
+            if (!pill) return;
+            if (state === 'muted') {
+                pill.innerHTML = '<i class="fa-solid fa-volume-xmark"></i><span>Sound Off</span>';
+                pill.classList.remove('intro-sound-prompt');
+            } else if (state === 'tap') {
+                pill.innerHTML = '<i class="fa-solid fa-volume-high animate-pulse"></i><span>Tap for Sound</span>';
+                pill.classList.add('intro-sound-prompt');
+            } else {
+                pill.innerHTML = '<i class="fa-solid fa-volume-high"></i><span>Sound On</span>';
+                pill.classList.remove('intro-sound-prompt');
+            }
+        }
+
+        function stopMovieIntroAudio() {
+            introActiveNodes.forEach(node => {
+                try { if (typeof node.stop === 'function') node.stop(); } catch (e) {}
+                try { node.disconnect(); } catch (e) {}
+            });
+            introActiveNodes = [];
+            introAudioPlayingThisRun = false;
+        }
+
+        function getIntroAudioContext() {
+            if (!introAudioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return null;
+                introAudioCtx = new AudioCtx();
+            }
+            return introAudioCtx;
+        }
+
+        function synthesizeMovieIntroSound(ctx) {
+            if (!ctx || introAudioMuted || introAudioPlayingThisRun) return;
+            introAudioPlayingThisRun = true;
+            introAudioNeedsTap = false;
+            updateIntroSoundPill('playing');
+
+            const now = ctx.currentTime + 0.02;
+            const compressor = ctx.createDynamicsCompressor();
+            compressor.threshold.setValueAtTime(-14, now);
+            compressor.ratio.setValueAtTime(4, now);
+
+            const master = ctx.createGain();
+            master.gain.setValueAtTime(0.58, now);
+            compressor.connect(master);
+            master.connect(ctx.destination);
+            introActiveNodes.push(compressor, master);
+
+            // 1. Deep cinematic sub-bass riser (0.00s -> 1.25s)
+            const riserOsc = ctx.createOscillator();
+            const riserGain = ctx.createGain();
+            riserOsc.type = 'sine';
+            riserOsc.frequency.setValueAtTime(46, now);
+            riserOsc.frequency.exponentialRampToValueAtTime(73.42, now + 0.78);
+            riserGain.gain.setValueAtTime(0.001, now);
+            riserGain.gain.exponentialRampToValueAtTime(0.42, now + 0.68);
+            riserGain.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
+            riserOsc.connect(riserGain);
+            riserGain.connect(compressor);
+            riserOsc.start(now);
+            riserOsc.stop(now + 1.4);
+            introActiveNodes.push(riserOsc, riserGain);
+
+            // 2. Soft theater air/whoosh sweep into title slam
+            const noiseLen = Math.floor(ctx.sampleRate * 1.25);
+            const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+            const data = noiseBuf.getChannelData(0);
+            for (let i = 0; i < noiseLen; i++) {
+                data[i] = (Math.random() * 2 - 1) * 0.6;
+            }
+            const noiseSrc = ctx.createBufferSource();
+            noiseSrc.buffer = noiseBuf;
+            const noiseFilter = ctx.createBiquadFilter();
+            noiseFilter.type = 'bandpass';
+            noiseFilter.Q.setValueAtTime(1.8, now);
+            noiseFilter.frequency.setValueAtTime(160, now);
+            noiseFilter.frequency.exponentialRampToValueAtTime(1150, now + 0.74);
+            const noiseGain = ctx.createGain();
+            noiseGain.gain.setValueAtTime(0.001, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.18, now + 0.68);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 1.18);
+            noiseSrc.connect(noiseFilter);
+            noiseFilter.connect(noiseGain);
+            noiseGain.connect(compressor);
+            noiseSrc.start(now);
+            noiseSrc.stop(now + 1.22);
+            introActiveNodes.push(noiseSrc, noiseFilter, noiseGain);
+
+            // 3. Title slam impact drop at 0.72s
+            const hitTime = now + 0.72;
+            const hitOsc = ctx.createOscillator();
+            const hitFilter = ctx.createBiquadFilter();
+            const hitGain = ctx.createGain();
+            hitOsc.type = 'triangle';
+            hitOsc.frequency.setValueAtTime(132, hitTime);
+            hitOsc.frequency.exponentialRampToValueAtTime(42, hitTime + 0.52);
+            hitFilter.type = 'lowpass';
+            hitFilter.frequency.setValueAtTime(280, hitTime);
+            hitGain.gain.setValueAtTime(0.001, hitTime);
+            hitGain.gain.exponentialRampToValueAtTime(0.62, hitTime + 0.02);
+            hitGain.gain.exponentialRampToValueAtTime(0.001, hitTime + 0.78);
+            hitOsc.connect(hitFilter);
+            hitFilter.connect(hitGain);
+            hitGain.connect(compressor);
+            hitOsc.start(hitTime);
+            hitOsc.stop(hitTime + 0.82);
+            introActiveNodes.push(hitOsc, hitFilter, hitGain);
+
+            // 4. Warm heroic studio chord swell (C3, C4, G4, D5, E5)
+            const chordTime = now + 0.74;
+            const chordFilter = ctx.createBiquadFilter();
+            chordFilter.type = 'lowpass';
+            chordFilter.frequency.setValueAtTime(2100, chordTime);
+            chordFilter.frequency.exponentialRampToValueAtTime(620, chordTime + 1.9);
+            chordFilter.connect(compressor);
+            introActiveNodes.push(chordFilter);
+
+            const chordNotes = [
+                { freq: 130.81, level: 0.22 },
+                { freq: 261.63, level: 0.16 },
+                { freq: 392.00, level: 0.15 },
+                { freq: 587.33, level: 0.11 },
+                { freq: 659.33, level: 0.11 }
+            ];
+            chordNotes.forEach(({ freq, level }) => {
+                const o1 = ctx.createOscillator();
+                const o2 = ctx.createOscillator();
+                const g = ctx.createGain();
+                o1.type = 'triangle';
+                o2.type = 'sine';
+                o1.frequency.setValueAtTime(freq, chordTime);
+                o2.frequency.setValueAtTime(freq * 1.003, chordTime);
+                g.gain.setValueAtTime(0.0008, chordTime);
+                g.gain.linearRampToValueAtTime(level, chordTime + 0.1);
+                g.gain.exponentialRampToValueAtTime(0.0008, chordTime + 1.95);
+                o1.connect(g);
+                o2.connect(g);
+                g.connect(chordFilter);
+                o1.start(chordTime);
+                o2.start(chordTime);
+                o1.stop(chordTime + 2.0);
+                o2.stop(chordTime + 2.0);
+                introActiveNodes.push(o1, o2, g);
+            });
+
+            // 5. Light-sheen crystal chime synced at 1.42s
+            const chimeTime = now + 1.42;
+            [783.99, 1046.50].forEach((freq, idx) => {
+                const cOsc = ctx.createOscillator();
+                const cGain = ctx.createGain();
+                cOsc.type = 'sine';
+                cOsc.frequency.setValueAtTime(freq, chimeTime + idx * 0.06);
+                cGain.gain.setValueAtTime(0.0008, chimeTime + idx * 0.06);
+                cGain.gain.linearRampToValueAtTime(0.11, chimeTime + idx * 0.06 + 0.02);
+                cGain.gain.exponentialRampToValueAtTime(0.0008, chimeTime + idx * 0.06 + 0.95);
+                cOsc.connect(cGain);
+                cGain.connect(compressor);
+                cOsc.start(chimeTime + idx * 0.06);
+                cOsc.stop(chimeTime + idx * 0.06 + 1.0);
+                introActiveNodes.push(cOsc, cGain);
+            });
+        }
+
+        function startMovieIntroAudio() {
+            if (introAudioMuted) {
+                updateIntroSoundPill('muted');
+                return;
+            }
+            const ctx = getIntroAudioContext();
+            if (!ctx) return;
+
+            if (ctx.state === 'running') {
+                synthesizeMovieIntroSound(ctx);
+                return;
+            }
+
+            introAudioNeedsTap = true;
+            updateIntroSoundPill('tap');
+            ctx.resume().then(() => {
+                if (!movieIntroFinished && !introAudioMuted && ctx.state === 'running') {
+                    synthesizeMovieIntroSound(ctx);
+                }
+            }).catch(() => {});
+        }
+
+        window.toggleMovieIntroSound = function() {
+            const ctx = getIntroAudioContext();
+            if (introAudioNeedsTap && ctx) {
+                introAudioMuted = false;
+                ctx.resume().then(() => {
+                    if (!movieIntroFinished) {
+                        stopMovieIntroAudio();
+                        synthesizeMovieIntroSound(ctx);
+                    }
+                }).catch(() => {});
+                return;
+            }
+            introAudioMuted = !introAudioMuted;
+            if (introAudioMuted) {
+                stopMovieIntroAudio();
+                updateIntroSoundPill('muted');
+            } else if (ctx) {
+                ctx.resume().then(() => {
+                    if (!movieIntroFinished) {
+                        synthesizeMovieIntroSound(ctx);
+                    }
+                }).catch(() => {});
+            }
+        };
+
+        window.handleMovieIntroBackdropTap = function() {
+            if ((introAudioNeedsTap || (Date.now() - introJustUnlockedAt < 600)) && !introAudioMuted) {
+                const ctx = getIntroAudioContext();
+                if (ctx) {
+                    introJustUnlockedAt = Date.now();
+                    ctx.resume().then(() => {
+                        if (!movieIntroFinished && !introAudioPlayingThisRun) {
+                            synthesizeMovieIntroSound(ctx);
+                        }
+                    }).catch(() => {});
+                }
+                return;
+            }
+            window.finishMovieIntro();
+        };
 
         function maybeTriggerDeferredInstallPopup() {
             if (!pendingInstallAutoPopup || !movieIntroFinished) return;
@@ -3935,30 +4214,99 @@ window.showToast = function(message, type = 'success') {
                 clearTimeout(movieIntroAutoTimer);
                 movieIntroAutoTimer = null;
             }
+            stopMovieIntroAudio();
             if (movieIntroEl) {
                 movieIntroEl.classList.add('intro-exiting');
-                setTimeout(() => {
-                    if (movieIntroEl && movieIntroEl.parentNode) {
-                        movieIntroEl.remove();
+                if (movieIntroHideTimer) clearTimeout(movieIntroHideTimer);
+                movieIntroHideTimer = setTimeout(() => {
+                    if (movieIntroEl) {
+                        movieIntroEl.classList.remove('intro-playing', 'intro-exiting');
+                        movieIntroEl.classList.add('intro-hidden');
                     }
                 }, 680);
             }
             maybeTriggerDeferredInstallPopup();
         };
 
-        (function initMovieIntro() {
+        window.playMovieIntro = function(isInitialLaunch = false) {
             if (!movieIntroEl || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 movieIntroFinished = true;
-                if (movieIntroEl && movieIntroEl.parentNode) movieIntroEl.remove();
+                if (movieIntroEl) movieIntroEl.classList.add('intro-hidden');
                 return;
             }
+            if (movieIntroAutoTimer) {
+                clearTimeout(movieIntroAutoTimer);
+                movieIntroAutoTimer = null;
+            }
+            if (movieIntroHideTimer) {
+                clearTimeout(movieIntroHideTimer);
+                movieIntroHideTimer = null;
+            }
+            stopMovieIntroAudio();
+            movieIntroFinished = false;
+            movieIntroEl.classList.remove('intro-hidden', 'intro-exiting');
+            if (!isInitialLaunch) {
+                movieIntroEl.classList.remove('intro-playing');
+                void movieIntroEl.offsetWidth;
+                movieIntroEl.classList.add('intro-playing');
+            }
+            startMovieIntroAudio();
             movieIntroAutoTimer = setTimeout(() => {
                 window.finishMovieIntro();
-            }, 2750);
-            document.addEventListener('keydown', function onIntroEsc(ev) {
+            }, 2850);
+        };
+
+        (function initMovieIntro() {
+            playMovieIntro(true);
+
+            // Unlock sound cleanly on first user interaction if browser blocked cold autoplay
+            const unlockOnce = () => {
+                if (introAudioNeedsTap && !movieIntroFinished && !introAudioMuted) {
+                    const ctx = getIntroAudioContext();
+                    if (ctx) {
+                        introJustUnlockedAt = Date.now();
+                        ctx.resume().then(() => {
+                            if (!movieIntroFinished && !introAudioMuted && !introAudioPlayingThisRun) {
+                                synthesizeMovieIntroSound(ctx);
+                                if (movieIntroAutoTimer) clearTimeout(movieIntroAutoTimer);
+                                movieIntroAutoTimer = setTimeout(() => {
+                                    window.finishMovieIntro();
+                                }, 2200);
+                            }
+                        }).catch(() => {});
+                    }
+                }
+            };
+            ['pointerdown', 'touchstart', 'keydown'].forEach(evt => {
+                document.addEventListener(evt, unlockOnce, { passive: true });
+            });
+
+            document.addEventListener('keydown', (ev) => {
                 if (ev.key === 'Escape' && !movieIntroFinished) {
-                    document.removeEventListener('keydown', onIntroEsc);
                     window.finishMovieIntro();
+                }
+            });
+
+            // Replay movie-title intro every time page returns from bfcache or app reopens from background
+            window.addEventListener('pageshow', (ev) => {
+                if (ev.persisted) {
+                    playMovieIntro(false);
+                }
+            });
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') {
+                    lastAppHiddenAt = Date.now();
+                    return;
+                }
+                if (document.visibilityState === 'visible' && lastAppHiddenAt > 0) {
+                    const awayMs = Date.now() - lastAppHiddenAt;
+                    lastAppHiddenAt = 0;
+                    const scannerModal = document.getElementById('joinScannerModal');
+                    const isScannerOpen = scannerModal && !scannerModal.classList.contains('hidden');
+                    if (awayMs >= 4000 && !isScannerOpen && movieIntroFinished) {
+                        playMovieIntro(false);
+                    }
                 }
             });
         })();
