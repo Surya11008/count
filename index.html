@@ -110,9 +110,292 @@
             border-color: #ffffff;
             transform: translateY(-1px);
         }
+        /* Cinematic Movie Title Intro Clip */
+        #countMovieIntro {
+            position: fixed;
+            inset: 0;
+            z-index: 100001;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 45%, #0c4724 0%, #051d10 48%, #020805 100%);
+            user-select: none;
+            cursor: pointer;
+            opacity: 1;
+            transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #countMovieIntro.intro-exiting {
+            opacity: 0;
+            pointer-events: none;
+        }
+        #countMovieIntro .intro-spotlight {
+            position: absolute;
+            inset: -12%;
+            background:
+                radial-gradient(circle at 50% 42%, rgba(34, 197, 94, 0.28) 0%, rgba(22, 163, 74, 0.08) 32%, transparent 65%),
+                radial-gradient(circle at 50% 58%, rgba(245, 199, 94, 0.14) 0%, transparent 45%);
+            animation: introStageCamera 3.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            pointer-events: none;
+        }
+        #countMovieIntro .intro-vignette {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, transparent 42%, rgba(0, 0, 0, 0.78) 100%);
+            pointer-events: none;
+        }
+        #countMovieIntro .intro-bar {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: clamp(24px, 6.5vh, 54px);
+            background: #000000;
+            z-index: 3;
+            transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #countMovieIntro .intro-bar-top { top: 0; }
+        #countMovieIntro .intro-bar-bottom { bottom: 0; }
+        #countMovieIntro.intro-exiting .intro-bar-top { transform: translateY(-100%); }
+        #countMovieIntro.intro-exiting .intro-bar-bottom { transform: translateY(100%); }
+
+        #countMovieIntro .intro-flare {
+            position: absolute;
+            left: 50%;
+            top: 48%;
+            width: min(86vw, 680px);
+            height: 2px;
+            transform: translate(-50%, -50%) scaleX(0);
+            background: linear-gradient(90deg, transparent 0%, rgba(74, 222, 128, 0.85) 35%, #fef08a 50%, rgba(74, 222, 128, 0.85) 65%, transparent 100%);
+            box-shadow: 0 0 24px rgba(74, 222, 128, 0.75);
+            opacity: 0;
+            animation: introFlareSweep 1.35s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards;
+            pointer-events: none;
+        }
+
+        #countMovieIntro .intro-center {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding: 0 24px;
+            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+        }
+        #countMovieIntro.intro-exiting .intro-center {
+            transform: scale(1.12);
+            opacity: 0;
+        }
+
+        #countMovieIntro .intro-presents {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.42em;
+            text-transform: uppercase;
+            color: #f5c75e;
+            opacity: 0;
+            transform: translateY(8px);
+            animation: introFadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.16s forwards;
+            margin-bottom: 18px;
+        }
+
+        #countMovieIntro .intro-logo-wrap {
+            position: relative;
+            width: 84px;
+            height: 84px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 18px;
+            opacity: 0;
+            transform: scale(0.5);
+            animation: introLogoPop 0.85s cubic-bezier(0.2, 0.9, 0.25, 1.08) 0.32s forwards;
+        }
+        #countMovieIntro .intro-pulse-ring {
+            position: absolute;
+            inset: -6px;
+            border-radius: 26px;
+            border: 2px solid rgba(74, 222, 128, 0.7);
+            opacity: 0;
+            animation: introPulseRing 1.4s ease-out 0.6s forwards;
+        }
+        #countMovieIntro .intro-logo-badge {
+            width: 84px;
+            height: 84px;
+            border-radius: 22px;
+            background: linear-gradient(145deg, #22c55e 0%, #16a34a 55%, #15803d 100%);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 18px 45px rgba(22, 163, 74, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.18) inset;
+        }
+
+        #countMovieIntro .intro-title-wrap {
+            position: relative;
+            overflow: hidden;
+            padding: 2px 10px;
+        }
+        #countMovieIntro .intro-title {
+            margin: 0;
+            font-size: clamp(3rem, 11vw, 5.4rem);
+            font-weight: 900;
+            line-height: 1;
+            text-transform: uppercase;
+            letter-spacing: 0.48em;
+            padding-left: 0.14em;
+            background: linear-gradient(180deg, #ffffff 0%, #dcfce7 52%, #4ade80 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            filter: blur(8px) drop-shadow(0 8px 28px rgba(34, 197, 94, 0.42));
+            opacity: 0;
+            transform: scale(1.16);
+            animation: introTitleFocus 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.72s forwards;
+        }
+        #countMovieIntro .intro-title-sheen {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: -40%;
+            width: 38%;
+            background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
+            transform: skewX(-20deg);
+            opacity: 0;
+            animation: introSheen 0.9s ease-in-out 1.45s forwards;
+            pointer-events: none;
+        }
+
+        #countMovieIntro .intro-divider {
+            width: 140px;
+            height: 2px;
+            margin: 14px 0 12px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, transparent, #4ade80 30%, #f5c75e 50%, #4ade80 70%, transparent);
+            transform: scaleX(0);
+            opacity: 0;
+            animation: introDividerExpand 0.65s cubic-bezier(0.16, 1, 0.3, 1) 1.2s forwards;
+        }
+        #countMovieIntro .intro-tagline {
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.28em;
+            text-transform: uppercase;
+            color: rgba(226, 232, 240, 0.92);
+            opacity: 0;
+            transform: translateY(8px);
+            animation: introFadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) 1.42s forwards;
+        }
+
+        #countMovieIntro .intro-skip {
+            position: absolute;
+            right: 18px;
+            bottom: calc(clamp(24px, 6.5vh, 54px) + 14px);
+            z-index: 4;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            backdrop-filter: blur(8px);
+            opacity: 0;
+            animation: introFadeUp 0.4s ease 0.45s forwards;
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+        #countMovieIntro .intro-skip:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-1px);
+        }
+
+        @keyframes introStageCamera {
+            0% { transform: scale(1.12); opacity: 0.4; }
+            45% { opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes introFlareSweep {
+            0% { transform: translate(-50%, -50%) scaleX(0); opacity: 0; }
+            35% { transform: translate(-50%, -50%) scaleX(1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scaleX(1.25); opacity: 0; }
+        }
+        @keyframes introFadeUp {
+            0% { opacity: 0; transform: translateY(10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes introLogoPop {
+            0% { opacity: 0; transform: scale(0.45) translateY(14px); }
+            65% { opacity: 1; transform: scale(1.07) translateY(0); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes introPulseRing {
+            0% { opacity: 0.85; transform: scale(0.95); }
+            100% { opacity: 0; transform: scale(1.55); }
+        }
+        @keyframes introTitleFocus {
+            0% { opacity: 0; letter-spacing: 0.48em; filter: blur(8px) drop-shadow(0 8px 28px rgba(34, 197, 94, 0.42)); transform: scale(1.16); }
+            100% { opacity: 1; letter-spacing: 0.14em; filter: blur(0px) drop-shadow(0 8px 28px rgba(34, 197, 94, 0.42)); transform: scale(1); }
+        }
+        @keyframes introSheen {
+            0% { left: -40%; opacity: 0; }
+            25% { opacity: 0.85; }
+            100% { left: 120%; opacity: 0; }
+        }
+        @keyframes introDividerExpand {
+            0% { opacity: 0; transform: scaleX(0); }
+            100% { opacity: 1; transform: scaleX(1); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #countMovieIntro {
+                display: none !important;
+            }
+        }
     </style>
 </head>
 <body class="h-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-200 flex flex-col justify-between">
+
+    <!-- Cinematic Movie Title Intro Clip -->
+    <div id="countMovieIntro" role="dialog" aria-label="Count app intro" onclick="finishMovieIntro()">
+        <div class="intro-spotlight"></div>
+        <div class="intro-vignette"></div>
+        <div class="intro-flare"></div>
+        <div class="intro-bar intro-bar-top"></div>
+        <div class="intro-bar intro-bar-bottom"></div>
+
+        <div class="intro-center">
+            <div class="intro-presents">SNI Network Presents</div>
+            <div class="intro-logo-wrap">
+                <div class="intro-pulse-ring"></div>
+                <div class="intro-logo-badge">
+                    <svg class="w-12 h-12" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <mask id="movieIntroBubbleMask" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+                                <rect width="32" height="32" fill="white"/>
+                                <path d="M10.4 7.5H15.4M12.9 5V10" stroke="black" stroke-width="2.1" stroke-linecap="round"/>
+                                <path d="M18.2 6.2L19.9 4.8V10.2M18.2 10.2H21.6" stroke="black" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                            </mask>
+                        </defs>
+                        <path d="M11 2H21C22.933 2 24.5 3.567 24.5 5.5V9.5C24.5 11.433 22.933 13 21 13H16.2L11.8 15.6L13.2 13H11C9.067 13 7.5 11.433 7.5 9.5V5.5C7.5 3.567 9.067 2 11 2Z" fill="currentColor" mask="url(#movieIntroBubbleMask)"/>
+                        <circle cx="7.5" cy="19" r="3" fill="currentColor"/>
+                        <path d="M2 28.5C2 25.1 4.4 23.2 7.5 23.2C10.6 23.2 13 25.1 13 28.5C13 29.05 12.55 29.5 12 29.5H3C2.45 29.5 2 29.05 2 28.5Z" fill="currentColor"/>
+                        <circle cx="24.5" cy="19" r="3" fill="currentColor"/>
+                        <path d="M19 28.5C19 25.1 21.4 23.2 24.5 23.2C27.6 23.2 30 25.1 30 28.5C30 29.05 29.55 29.5 29 29.5H20C19.45 29.5 19 29.05 19 28.5Z" fill="currentColor"/>
+                    </svg>
+                </div>
+            </div>
+            <div class="intro-title-wrap">
+                <h2 class="intro-title">Count</h2>
+                <div class="intro-title-sheen"></div>
+            </div>
+            <div class="intro-divider"></div>
+            <div class="intro-tagline">Connect &bull; Preach &bull; Count Live</div>
+        </div>
+
+        <button type="button" class="intro-skip" onclick="event.stopPropagation(); finishMovieIntro();" aria-label="Skip intro">Skip &rsaquo;</button>
+    </div>
 
     <!-- Root Application Container -->
     <div id="app" class="flex-1 flex flex-col">
@@ -994,6 +1277,9 @@
     <!-- CUSTOM TOAST / NOTIFICATION -->
     <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none" style="z-index: 100000;"></div>
 
+    <!-- Member Watermark Layer (signed-in user email/name) -->
+    <div id="sni-watermark-layer" aria-hidden="true"></div>
+
     <!-- Standalone Footer Banner -->
     <footer class="site-footer">© 2026 Count. All Rights Reserved. &bull; Powered by <a href="https://sni.org.in" target="_blank" rel="noopener">SNI Network</a></footer>
 
@@ -1613,10 +1899,35 @@
             }
         }
 
-        // Toast Notification Helper
-        window.showToast = function(message, type = 'success') {
-            const container = document.getElementById('toastContainer');
-            if (!container) return;
+// Member Watermark (Deterrent) - renders signed-in user email/name as diagonal repeat
+function applyMemberWatermark() {
+    const layer = document.getElementById('sni-watermark-layer');
+    const user = currentUserState;
+    if (!layer) return;
+    if (!user) {
+        layer.style.backgroundImage = 'none';
+        return;
+    }
+    const email = String(user.email || '').trim();
+    const name = String(user.fullName || user.userId || '').trim();
+    const text = email ? `${email} | ${name}` : name;
+    if (!text) {
+        layer.style.backgroundImage = 'none';
+        return;
+    }
+    const escaped = String(text).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+    const svgText = `<svg xmlns="http://www.w3.org/2000/svg" width="260" height="140"><text x="50%" y="50%" fill="#000000" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="middle" transform="rotate(-28 130 70)">${escaped}</text></svg>`;
+    const encoded = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+    layer.style.backgroundImage = `url("${encoded}")`;
+}
+
+// Toast Notification Helper
+window.showToast = function(message, type = 'success') {
+    const container = document.getElementById('toastContainer');
+    if (!container) return;
+
             const toast = document.createElement('div');
             toast.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-xl text-white text-sm font-semibold flex items-center space-x-2 transition transform translate-y-2 opacity-0 duration-300 ${type === 'success' ? 'bg-emerald-600' : 'bg-rose-600'}`;
             toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation'}"></i><span>${message}</span>`;
@@ -2225,6 +2536,7 @@
                 adminView.classList.add('hidden');
                 authNavArea.classList.add('hidden');
                 navUserRole.innerText = 'Multi-Session Group Counters & QR Sync';
+                applyMemberWatermark();
                 return;
             }
 
@@ -2251,6 +2563,7 @@
                 navUserRole.innerText = 'Counters Directory & Calendar';
                 renderCountersHub();
             }
+            applyMemberWatermark();
         };
 
         // ==============================================================
@@ -3597,6 +3910,67 @@
             });
         }
 
+        let movieIntroFinished = false;
+        let pendingInstallAutoPopup = false;
+        const movieIntroEl = document.getElementById('countMovieIntro');
+        let movieIntroAutoTimer = null;
+
+        function maybeTriggerDeferredInstallPopup() {
+            if (!pendingInstallAutoPopup || !movieIntroFinished) return;
+            pendingInstallAutoPopup = false;
+            setTimeout(() => {
+                const quickJoinModal = document.getElementById('quickJoinModal');
+                const isQuickJoinOpen = quickJoinModal && !quickJoinModal.classList.contains('hidden');
+                const isPopupOpen = installAppModal && !installAppModal.classList.contains('hidden');
+                if (!isStandaloneMode() && !wasInstallDismissedRecently() && !isQuickJoinOpen && !isPopupOpen) {
+                    openInstallPopup(false);
+                }
+            }, 450);
+        }
+
+        window.finishMovieIntro = function() {
+            if (movieIntroFinished) return;
+            movieIntroFinished = true;
+            if (movieIntroAutoTimer) {
+                clearTimeout(movieIntroAutoTimer);
+                movieIntroAutoTimer = null;
+            }
+            if (movieIntroEl) {
+                movieIntroEl.classList.add('intro-exiting');
+                setTimeout(() => {
+                    if (movieIntroEl && movieIntroEl.parentNode) {
+                        movieIntroEl.remove();
+                    }
+                }, 680);
+            }
+            maybeTriggerDeferredInstallPopup();
+        };
+
+        (function initMovieIntro() {
+            if (!movieIntroEl || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                movieIntroFinished = true;
+                if (movieIntroEl && movieIntroEl.parentNode) movieIntroEl.remove();
+                return;
+            }
+            movieIntroAutoTimer = setTimeout(() => {
+                window.finishMovieIntro();
+            }, 2750);
+            document.addEventListener('keydown', function onIntroEsc(ev) {
+                if (ev.key === 'Escape' && !movieIntroFinished) {
+                    document.removeEventListener('keydown', onIntroEsc);
+                    window.finishMovieIntro();
+                }
+            });
+        })();
+
+        function scheduleInstallPopupAfterIntro() {
+            if (isStandaloneMode() || wasInstallDismissedRecently()) return;
+            pendingInstallAutoPopup = true;
+            if (movieIntroFinished) {
+                maybeTriggerDeferredInstallPopup();
+            }
+        }
+
         let deferredPrompt = null;
         const installBtn = document.getElementById('site-install-button');
         const installAppModal = document.getElementById('installAppModal');
@@ -3683,7 +4057,7 @@
             if (!isStandaloneMode() && !wasInstallDismissedRecently()) {
                 const quickJoinModal = document.getElementById('quickJoinModal');
                 if (!quickJoinModal || quickJoinModal.classList.contains('hidden')) {
-                    setTimeout(() => openInstallPopup(false), 600);
+                    scheduleInstallPopupAfterIntro();
                 }
             }
         });
@@ -3706,7 +4080,7 @@
                     const isQuickJoinOpen = quickJoinModal && !quickJoinModal.classList.contains('hidden');
                     const isPopupOpen = installAppModal && !installAppModal.classList.contains('hidden');
                     if (!isStandaloneMode() && !wasInstallDismissedRecently() && !isQuickJoinOpen && !isPopupOpen) {
-                        openInstallPopup(false);
+                        scheduleInstallPopupAfterIntro();
                     }
                 }, 1200);
             });
