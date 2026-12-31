@@ -1,0 +1,49 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Strict allowlist of safe image MIME types (explicitly excludes image/svg+xml to prevent stored XSS)
+    function isAllowedImage() {
+      return request.resource != null
+        && request.resource.contentType.matches('^image/(jpeg|jpg|png|webp|gif)$')
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024;
+    }
+
+    // Strict allowlist of safe video MIME types (max 100 MB)
+    function isAllowedVideo() {
+      return request.resource != null
+        && request.resource.contentType.matches('^video/(mp4|webm|quicktime)$')
+        && request.resource.size > 0
+        && request.resource.size <= 100 * 1024 * 1024;
+    }
+
+    // Strict filename check: reject path traversal or dangerous extensions
+    function hasSafeMediaFilename(fileName) {
+      return fileName.matches('^[a-zA-Z0-9._-]{1,120}\\.(jpg|jpeg|png|webp|gif|mp4|webm|mov)$')
+        && !fileName.matches('.*\\.\\..*');
+    }
+
+    match /users/{userId}/media/{fileName} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && hasSafeMediaFilename(fileName)
+        && (isAllowedImage() || isAllowedVideo());
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

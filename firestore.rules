@@ -1,0 +1,499 @@
+rules_version = '2';
+
+// ============================================================================
+// Assumed Data Model (sni-org-in)
+// ============================================================================
+//
+// Collection: users/{userId}
+// Document ID: Firebase Auth UID (or SNI user identifier managed by admin)
+// Fields:
+//   - id: string (optional, 1..64 chars, immutable once set)
+//   - userId: string (required, 1..64 chars, immutable on self-update)
+//   - username: string (optional, 1..64 chars)
+//   - fullName: string (required, 1..120 chars)
+//   - name: string (optional, 1..120 chars)
+//   - contact: string (optional, 0..120 chars)
+//   - phone: string (optional, 0..32 chars)
+//   - email: string (optional, empty or valid email <= 160 chars)
+//   - role: string (required, 'MEM' | 'ADMIN'; self-create must be 'MEM', immutable on self-update)
+//   - status: string (required, 'pending' | 'approved' | 'revoked' | 'rejected'; self-create must be 'pending', immutable on self-update)
+//   - contactVerified, phoneVerified, emailVerified, isVerified: bool (optional)
+//   - registeredAt, joinedAt, createdAt: timestamp | int >= 0 | ISO string (optional, immutable on self-update)
+//   - updatedAt: timestamp | int >= 0 | ISO string (optional)
+//   - approvedAt, revokedAt: timestamp | int >= 0 | ISO string | null (optional, admin-only on self-update)
+//   - approvedBy, revokedBy, adminEmail: string (optional, 0..160 chars, approvedBy/revokedBy admin-only)
+//   - FORBIDDEN FIELDS: password, plainPassword, personalPin must NEVER be stored.
+//
+// Subcollection: users/{uid}/items/{itemId}
+// Document ID: itemId (countdown event ID)
+// Fields:
+//   - id: string (optional, 1..64 chars, immutable once set)
+//   - title: string (required, 1..200 chars)
+//   - details: string (optional, 0..10000 chars)
+//   - dateTime: string (required, 4..64 chars)
+//   - folderId: string | null (optional, 1..64 chars if string)
+//   - media: list (optional, <= 20 items)
+//   - links: list (optional, <= 20 items)
+//   - youtube: list (optional, <= 20 items)
+//   - createdAt: timestamp | int >= 0 | ISO string (optional, immutable once set)
+//   - updatedAt: timestamp | int >= 0 | ISO string (optional)
+//
+// Subcollection: users/{uid}/folders/{folderId}
+// Document ID: folderId
+// Fields:
+//   - id: string (optional, 1..64 chars, immutable once set)
+//   - name: string (required, 1..100 chars)
+//   - parentId: string | null (optional, 1..64 chars if string)
+//   - createdAt: timestamp | int >= 0 | ISO string (optional, immutable once set)
+//   - updatedAt: timestamp | int >= 0 | ISO string (optional)
+//
+// Subcollection: users/{uid}/settings/{settingId}
+// Document ID: e.g. 'prefs'
+// Fields:
+//   - theme: string | null (optional, 1..32 chars if string)
+//   - wallpaperId: string | null (optional, 1..64 chars if string)
+//   - wallpaperData: string | null (optional, <= 900000 bytes/chars if string)
+//   - view: string | null (optional, 1..32 chars if string)
+//   - updatedAt: timestamp | int >= 0 | ISO string | null (optional)
+//
+// Collection: pending_registrations/{regId}
+// Document ID: Firebase Auth UID of registrant
+// Fields:
+//   - Same profile fields as users/{userId} (without password/plainPassword/personalPin).
+//   - role: 'MEM' on self-create; status: 'pending' on self-create.
+//   - Read/list/update/delete restricted to admins only.
+//
+// Collection: approved_registrations/{regId}
+// Document ID: Firebase Auth UID (or admin-managed registration key)
+// Fields:
+//   - id, userId: string (optional, 1..64 chars)
+//   - fullName: string (optional, 1..120 chars)
+//   - role: string (optional, 'MEM' | 'ADMIN')
+//   - status: string (required, 'approved' | 'revoked')
+//   - approvedAt, updatedAt: timestamp | int >= 0 | ISO string (optional)
+//   - approvedBy: string (optional, 1..120 chars)
+//
+// Collection: preaching_counters/{counterId}
+// Document ID: counterId
+// Fields:
+//   - id: string (optional, 1..128 chars, immutable for non-admins)
+//   - name: string (required, 1..120 chars)
+//   - date: string (optional, 1..32 chars)
+//   - creatorId: string (optional, 1..64 chars, immutable for non-admins)
+//   - creatorUid: string (required, 1..128 chars, must equal request.auth.uid on create, immutable for non-admins)
+//   - creatorName: string (optional, 1..120 chars)
+//   - status: string (required, 'active' | 'completed' | 'paused' | 'archived')
+//   - members: list (optional, <= 100 items)
+//   - memberUids: list (optional, <= 100 items)
+//   - totalCount: number (required, >= 0 && <= 1000000000)
+//   - history: list (optional, <= 500 items)
+//   - createdAt: timestamp | int >= 0 | ISO string (optional, immutable for non-admins)
+//   - updatedAt: timestamp | int >= 0 | ISO string (optional)
+//
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ========================================================================
+    // Helper Functions
+    // ========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Admin authority MUST come strictly from verified Firebase Auth custom claims.
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.admin == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidNullableString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 160 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalEmail(data, field) {
+      return !(field in data) ||
+             data[field] == "" ||
+             isValidEmail(data[field]);
+    }
+
+    function isValidTimeValue(val) {
+      return val is timestamp ||
+             (val is int && val >= 0) ||
+             (val is string && val.size() >= 10 && val.size() <= 40);
+    }
+
+    function isValidOptionalTime(data, field) {
+      return !(field in data) || isValidTimeValue(data[field]);
+    }
+
+    function isValidNullableTime(data, field) {
+      return !(field in data) || data[field] == null || isValidTimeValue(data[field]);
+    }
+
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    // Explicitly block plaintext credentials or PINs from ever entering Firestore.
+    function noForbiddenSecrets(data) {
+      return !('password' in data) &&
+             !('plainPassword' in data) &&
+             !('personalPin' in data);
+    }
+
+    // ========================================================================
+    // Domain Validators
+    // ========================================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'userId', 'username', 'fullName', 'name', 'contact',
+               'phone', 'email', 'role', 'status', 'contactVerified',
+               'phoneVerified', 'emailVerified', 'isVerified', 'registeredAt',
+               'joinedAt', 'createdAt', 'updatedAt', 'approvedAt',
+               'approvedBy', 'revokedAt', 'revokedBy', 'adminEmail'
+             ]) &&
+             noForbiddenSecrets(data) &&
+             hasRequiredFields(data, ['userId', 'fullName', 'role', 'status']) &&
+             isValidOptionalString(data, 'id', 1, 64) &&
+             isValidString(data.userId, 1, 64) &&
+             isValidOptionalString(data, 'username', 1, 64) &&
+             isValidString(data.fullName, 1, 120) &&
+             isValidOptionalString(data, 'name', 1, 120) &&
+             isValidOptionalString(data, 'contact', 0, 120) &&
+             isValidOptionalString(data, 'phone', 0, 32) &&
+             isValidOptionalEmail(data, 'email') &&
+             data.role in ['MEM', 'ADMIN'] &&
+             data.status in ['pending', 'approved', 'revoked', 'rejected'] &&
+             isValidOptionalBool(data, 'contactVerified') &&
+             isValidOptionalBool(data, 'phoneVerified') &&
+             isValidOptionalBool(data, 'emailVerified') &&
+             isValidOptionalBool(data, 'isVerified') &&
+             isValidOptionalTime(data, 'registeredAt') &&
+             isValidOptionalTime(data, 'joinedAt') &&
+             isValidOptionalTime(data, 'createdAt') &&
+             isValidOptionalTime(data, 'updatedAt') &&
+             isValidNullableTime(data, 'approvedAt') &&
+             isValidNullableString(data, 'approvedBy', 0, 160) &&
+             isValidNullableTime(data, 'revokedAt') &&
+             isValidNullableString(data, 'revokedBy', 0, 160) &&
+             isValidOptionalString(data, 'adminEmail', 0, 160);
+    }
+
+    function isValidCountdownItem(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'title', 'details', 'dateTime', 'folderId',
+               'media', 'links', 'youtube', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields(data, ['title', 'dateTime']) &&
+             isValidOptionalString(data, 'id', 1, 64) &&
+             isValidString(data.title, 1, 200) &&
+             isValidOptionalString(data, 'details', 0, 10000) &&
+             isValidString(data.dateTime, 4, 64) &&
+             isValidNullableString(data, 'folderId', 1, 64) &&
+             isValidOptionalList(data, 'media', 20) &&
+             isValidOptionalList(data, 'links', 20) &&
+             isValidOptionalList(data, 'youtube', 20) &&
+             isValidOptionalTime(data, 'createdAt') &&
+             isValidOptionalTime(data, 'updatedAt');
+    }
+
+    function isValidCountdownFolder(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'name', 'parentId', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields(data, ['name']) &&
+             isValidOptionalString(data, 'id', 1, 64) &&
+             isValidString(data.name, 1, 100) &&
+             isValidNullableString(data, 'parentId', 1, 64) &&
+             isValidOptionalTime(data, 'createdAt') &&
+             isValidOptionalTime(data, 'updatedAt');
+    }
+
+    function isValidUserSetting(data) {
+      return hasOnlyAllowedFields(data, [
+               'theme', 'wallpaperId', 'wallpaperData', 'view', 'updatedAt'
+             ]) &&
+             isValidNullableString(data, 'theme', 1, 32) &&
+             isValidNullableString(data, 'wallpaperId', 1, 64) &&
+             isValidNullableString(data, 'wallpaperData', 0, 900000) &&
+             isValidNullableString(data, 'view', 1, 32) &&
+             isValidNullableTime(data, 'updatedAt');
+    }
+
+    function isValidPendingRegistration(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'userId', 'username', 'fullName', 'name', 'contact',
+               'phone', 'email', 'role', 'status', 'contactVerified',
+               'phoneVerified', 'emailVerified', 'isVerified', 'registeredAt',
+               'joinedAt', 'createdAt', 'updatedAt', 'adminEmail'
+             ]) &&
+             noForbiddenSecrets(data) &&
+             hasRequiredFields(data, ['userId', 'fullName', 'role', 'status']) &&
+             isValidOptionalString(data, 'id', 1, 64) &&
+             isValidString(data.userId, 1, 64) &&
+             isValidOptionalString(data, 'username', 1, 64) &&
+             isValidString(data.fullName, 1, 120) &&
+             isValidOptionalString(data, 'name', 1, 120) &&
+             isValidOptionalString(data, 'contact', 0, 120) &&
+             isValidOptionalString(data, 'phone', 0, 32) &&
+             isValidOptionalEmail(data, 'email') &&
+             data.role in ['MEM', 'ADMIN'] &&
+             data.status in ['pending', 'approved', 'revoked', 'rejected'] &&
+             isValidOptionalBool(data, 'contactVerified') &&
+             isValidOptionalBool(data, 'phoneVerified') &&
+             isValidOptionalBool(data, 'emailVerified') &&
+             isValidOptionalBool(data, 'isVerified') &&
+             isValidOptionalTime(data, 'registeredAt') &&
+             isValidOptionalTime(data, 'joinedAt') &&
+             isValidOptionalTime(data, 'createdAt') &&
+             isValidOptionalTime(data, 'updatedAt') &&
+             isValidOptionalString(data, 'adminEmail', 0, 160);
+    }
+
+    function isValidApprovedRegistration(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'userId', 'fullName', 'role', 'status',
+               'approvedAt', 'approvedBy', 'updatedAt'
+             ]) &&
+             noForbiddenSecrets(data) &&
+             hasRequiredFields(data, ['status']) &&
+             isValidOptionalString(data, 'id', 1, 64) &&
+             isValidOptionalString(data, 'userId', 1, 64) &&
+             isValidOptionalString(data, 'fullName', 1, 120) &&
+             (!( 'role' in data ) || data.role in ['MEM', 'ADMIN']) &&
+             data.status in ['approved', 'revoked'] &&
+             isValidOptionalTime(data, 'approvedAt') &&
+             isValidOptionalString(data, 'approvedBy', 1, 120) &&
+             isValidOptionalTime(data, 'updatedAt');
+    }
+
+    function isValidPreachingCounter(data) {
+      return hasOnlyAllowedFields(data, [
+               'id', 'name', 'date', 'creatorId', 'creatorUid',
+               'creatorName', 'status', 'members', 'memberUids',
+               'totalCount', 'history', 'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields(data, ['name', 'creatorUid', 'status', 'totalCount']) &&
+             isValidOptionalString(data, 'id', 1, 128) &&
+             isValidString(data.name, 1, 120) &&
+             isValidOptionalString(data, 'date', 1, 32) &&
+             isValidOptionalString(data, 'creatorId', 1, 64) &&
+             isValidString(data.creatorUid, 1, 128) &&
+             isValidOptionalString(data, 'creatorName', 1, 120) &&
+             data.status in ['active', 'completed', 'paused', 'archived'] &&
+             isValidOptionalList(data, 'members', 100) &&
+             isValidOptionalList(data, 'memberUids', 100) &&
+             data.totalCount is number &&
+             data.totalCount >= 0 &&
+             data.totalCount <= 1000000000 &&
+             isValidOptionalList(data, 'history', 500) &&
+             isValidOptionalTime(data, 'createdAt') &&
+             isValidOptionalTime(data, 'updatedAt');
+    }
+
+    function isCounterParticipant() {
+      return isAuthenticated() &&
+             'memberUids' in resource.data &&
+             resource.data.memberUids is list &&
+             request.auth.uid in resource.data.memberUids;
+    }
+
+    function isJoiningCounter() {
+      let prevUids = ('memberUids' in resource.data && resource.data.memberUids is list)
+        ? resource.data.memberUids
+        : [];
+      let nextUids = ('memberUids' in request.resource.data && request.resource.data.memberUids is list)
+        ? request.resource.data.memberUids
+        : [];
+      return isAuthenticated() &&
+             !(request.auth.uid in prevUids) &&
+             request.auth.uid in nextUids &&
+             nextUids.hasAll(prevUids) &&
+             nextUids.size() == prevUids.size() + 1 &&
+             request.resource.data.creatorUid == resource.data.creatorUid &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'members', 'updatedAt']);
+    }
+
+    // ========================================================================
+    // Collection Rules
+    // ========================================================================
+
+    // 1. SNI Member Profiles & Countdown User Root
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      allow create: if isAuthenticated() &&
+                       isValidUser(request.resource.data) &&
+                       (
+                         (isOwner(userId) &&
+                          request.resource.data.status == 'pending' &&
+                          request.resource.data.role == 'MEM') ||
+                         isAdmin()
+                       );
+
+      allow update: if isAuthenticated() &&
+                       isValidUser(request.resource.data) &&
+                       (
+                         (isOwner(userId) &&
+                          request.resource.data.role == resource.data.role &&
+                          request.resource.data.status == resource.data.status &&
+                          areImmutableFieldsUnchanged([
+                            'id', 'userId', 'role', 'status',
+                            'approvedAt', 'approvedBy', 'revokedAt', 'revokedBy',
+                            'createdAt', 'registeredAt', 'joinedAt'
+                          ])) ||
+                         isAdmin()
+                       );
+
+      allow delete: if isAdmin();
+
+      // 2. Countdown Items (strictly owner-only)
+      match /items/{itemId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidCountdownItem(request.resource.data);
+        allow update: if isOwner(userId) &&
+                         isValidCountdownItem(request.resource.data) &&
+                         (!('id' in resource.data) || request.resource.data.id == resource.data.id) &&
+                         (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+        allow delete: if isOwner(userId);
+      }
+
+      // 3. Countdown Folders (strictly owner-only)
+      match /folders/{folderId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidCountdownFolder(request.resource.data);
+        allow update: if isOwner(userId) &&
+                         isValidCountdownFolder(request.resource.data) &&
+                         (!('id' in resource.data) || request.resource.data.id == resource.data.id) &&
+                         (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+        allow delete: if isOwner(userId);
+      }
+
+      // 4. Countdown Settings / Preferences (strictly owner-only)
+      match /settings/{settingId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidUserSetting(request.resource.data);
+        allow update: if isOwner(userId) &&
+                         isValidUserSetting(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // 5. Pending Registrations
+    match /pending_registrations/{regId} {
+      allow read: if isAdmin();
+
+      allow create: if isAuthenticated() &&
+                       isValidPendingRegistration(request.resource.data) &&
+                       (
+                         (isOwner(regId) &&
+                          request.resource.data.status == 'pending' &&
+                          request.resource.data.role == 'MEM') ||
+                         isAdmin()
+                       );
+
+      allow update: if isAdmin() &&
+                       isValidPendingRegistration(request.resource.data) &&
+                       (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+
+      allow delete: if isAdmin();
+    }
+
+    // 6. Approved Registrations
+    match /approved_registrations/{regId} {
+      allow read: if isOwner(regId) || isAdmin();
+      allow create: if isAdmin() &&
+                       isValidApprovedRegistration(request.resource.data);
+      allow update: if isAdmin() &&
+                       isValidApprovedRegistration(request.resource.data) &&
+                       (!('approvedAt' in resource.data) || request.resource.data.approvedAt == resource.data.approvedAt);
+      allow delete: if isAdmin();
+    }
+
+    // 7. Preaching Counters
+    match /preaching_counters/{counterId} {
+      allow read: if isAuthenticated() &&
+                     (
+                       isAdmin() ||
+                       resource.data.creatorUid == request.auth.uid ||
+                       isCounterParticipant()
+                     );
+
+      allow create: if isAuthenticated() &&
+                       isValidPreachingCounter(request.resource.data) &&
+                       (
+                         (request.resource.data.creatorUid == request.auth.uid &&
+                          (!('memberUids' in request.resource.data) ||
+                           request.resource.data.memberUids.size() == 0 ||
+                           (request.resource.data.memberUids.size() == 1 &&
+                            request.auth.uid in request.resource.data.memberUids))) ||
+                         isAdmin()
+                       );
+
+      allow update: if isAuthenticated() &&
+                       isValidPreachingCounter(request.resource.data) &&
+                       (
+                         isAdmin() ||
+                         (resource.data.creatorUid == request.auth.uid &&
+                          request.resource.data.creatorUid == resource.data.creatorUid &&
+                          (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)) ||
+                         (isCounterParticipant() &&
+                          areImmutableFieldsUnchanged([
+                            'id', 'name', 'date', 'creatorId',
+                            'creatorUid', 'creatorName', 'createdAt', 'memberUids'
+                          ])) ||
+                         isJoiningCounter()
+                       );
+
+      allow delete: if isAuthenticated() &&
+                       (isAdmin() || resource.data.creatorUid == request.auth.uid);
+    }
+
+    // 8. Catch-all Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

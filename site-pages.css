@@ -693,3 +693,17 @@ small:hover,
 .animate-bounce {
     animation: bounce 2.4s ease-in-out infinite !important;
 }
+
+/* Member Watermark (Deterrent) - subtle diagonal text over sensitive views */
+#sni-watermark-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 45;
+    overflow: hidden;
+    background-repeat: repeat;
+    background-size: 260px 160px;
+    opacity: 0.08;
+    mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
+}

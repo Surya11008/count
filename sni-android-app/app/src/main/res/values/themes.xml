@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base application theme. -->
+    <style name="Theme.SNIApp" parent="Theme.AppCompat.Light.NoActionBar">
+        <!-- Primary brand color. -->
+        <item name="colorPrimary">#071b3b</item>
+        <item name="colorPrimaryDark">#071b3b</item>
+        <item name="colorAccent">#f5c75e</item>
+    </style>
+</resources>

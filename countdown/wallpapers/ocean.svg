@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#082f49"/>
+      <stop offset="0.55" stop-color="#075985"/>
+      <stop offset="1" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#67e8f9" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#67e8f9" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#67e8f9" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#bg)"/>
+  <g fill="none" stroke="url(#wave)" stroke-width="18" opacity="0.55">
+    <path d="M-100 720 C 250 620 450 820 760 700 S 1250 560 1750 740"/>
+    <path d="M-100 820 C 300 720 520 920 840 800 S 1320 660 1750 840" stroke-width="12" opacity="0.7"/>
+    <path d="M-100 920 C 350 840 600 1000 920 900 S 1400 780 1750 940" stroke-width="8" opacity="0.6"/>
+  </g>
+  <g fill="#e0f2fe" opacity="0.35">
+    <circle cx="240" cy="260" r="5"/>
+    <circle cx="520" cy="180" r="3"/>
+    <circle cx="880" cy="260" r="4"/>
+    <circle cx="1240" cy="180" r="5"/>
+    <circle cx="1450" cy="420" r="3"/>
+  </g>
+</svg>

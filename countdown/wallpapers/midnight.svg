@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#020617"/>
+      <stop offset="0.6" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="0.7" stop-color="#e2e8f0"/>
+      <stop offset="1" stop-color="#94a3b8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#bg)"/>
+  <circle cx="1220" cy="240" r="210" fill="url(#moon)" opacity="0.9"/>
+  <g fill="#f8fafc">
+    <circle cx="180" cy="180" r="2"/>
+    <circle cx="340" cy="320" r="1.5"/>
+    <circle cx="520" cy="140" r="2"/>
+    <circle cx="760" cy="260" r="1.5"/>
+    <circle cx="980" cy="120" r="2"/>
+    <circle cx="1420" cy="420" r="2"/>
+    <circle cx="1500" cy="700" r="1.5"/>
+    <circle cx="260" cy="760" r="2"/>
+    <circle cx="680" cy="820" r="1.5"/>
+    <circle cx="1120" cy="860" r="2"/>
+  </g>
+  <g stroke="#38bdf8" stroke-opacity="0.25">
+    <path d="M0 820 C 300 740 500 900 800 820 S 1300 720 1600 840" fill="none" stroke-width="3"/>
+    <path d="M0 900 C 350 820 620 980 940 900 S 1400 800 1600 920" fill="none" stroke-width="2"/>
+  </g>
+</svg>
